@@ -1,0 +1,3 @@
+#!/bin/sh
+/etc/init.d/k2p-irq-affinity enable
+exit 0

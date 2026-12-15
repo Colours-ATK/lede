@@ -1,0 +1,18 @@
+#!/bin/sh /etc/rc.common
+
+# K2P: split Wi-Fi and Ethernet IRQ processing across the two physical cores
+# (MT7621: CPU0/CPU1 = core0 threads, CPU2/CPU3 = core1 threads)
+START=95
+
+start() {
+	local wifi eth n=0
+	while [ $n -lt 20 ]; do
+		wifi=$(awk '$NF == "ra0" { gsub(":", "", $1); print $1 }' /proc/interrupts)
+		eth=$(awk '$NF == "1e100000.ethernet" { gsub(":", "", $1); print $1 }' /proc/interrupts)
+		[ -n "$wifi" ] && [ -n "$eth" ] && break
+		sleep 1
+		n=$((n + 1))
+	done
+	[ -n "$wifi" ] && echo 1 > "/proc/irq/$wifi/smp_affinity_list"
+	[ -n "$eth" ] && echo 2 > "/proc/irq/$eth/smp_affinity_list"
+}

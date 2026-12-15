@@ -44,6 +44,13 @@
 #include <net/sch_generic.h>
 #include "rt_os_net.h"
 #include "rt_config.h"
+
+#include <linux/bottom_half.h>
+#include <linux/moduleparam.h>
+
+static int rx_direct;
+module_param(rx_direct, int, 0644);
+MODULE_PARM_DESC(rx_direct, "RX deliver path: 0=netif_rx, 1=netif_receive_skb");
 #ifdef MEM_ALLOC_INFO_SUPPORT
 #include "meminfo_list.h"
 #endif /* MEM_ALLOC_INFO_SUPPORT */
@@ -2370,7 +2377,13 @@ VOID RtmpOsPktRcvHandle(PNDIS_PACKET pNetPkt)
 	}
 
 #endif /* CONFIG_CSO_SUPPORT */
-	netif_rx(pRxPkt);
+	if (rx_direct) {
+		local_bh_disable();
+		netif_receive_skb(pRxPkt);
+		local_bh_enable();
+	} else {
+		netif_rx(pRxPkt);
+	}
 }
 
 

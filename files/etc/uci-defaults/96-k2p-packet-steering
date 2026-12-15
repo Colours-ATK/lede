@@ -1,0 +1,5 @@
+#!/bin/sh
+# K2P: keep packet steering (RPS on eth0) enabled (LEDE default)
+uci -q set network.globals.packet_steering='1'
+uci -q commit network
+exit 0
