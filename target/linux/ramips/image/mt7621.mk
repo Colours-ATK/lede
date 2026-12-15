@@ -261,7 +261,7 @@ define Device/adslr_g7
   IMAGE_SIZE := 16064k
   DEVICE_VENDOR := ADSLR
   DEVICE_MODEL := G7
-  DEVICE_PACKAGES := kmod-mt7615e kmod-mt7615-firmware -uboot-envtools
+  DEVICE_PACKAGES := kmod-mt7615d_dbdc wireless-tools -uboot-envtools
 endef
 TARGET_DEVICES += adslr_g7
 
