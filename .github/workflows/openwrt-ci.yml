@@ -8,6 +8,10 @@
 name: OpenWrt-CI
 
 on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
   schedule:
     - cron: 0 20 * * *
 
@@ -21,6 +25,7 @@ jobs:
     name: Build OpenWrt Firmware
 
     runs-on: ubuntu-22.04
+    timeout-minutes: 360
 
     steps:
       - name: Space cleanup and Initialization environment
@@ -63,7 +68,13 @@ jobs:
           ./scripts/feeds install -a
 
       - name: Generate configuration file
-        run: make defconfig
+        run: |
+          cp configs/k2p-lede-baseline.config .config
+          make defconfig
+          echo "=== key config ==="
+          grep -E 'CONFIG_TARGET_ramips|CONFIG_PACKAGE_kmod-mt7615d|CONFIG_PACKAGE_kmod-mediatek-hnat|CONFIG_PACKAGE_luci=|CONFIG_PACKAGE_wireless-tools|CONFIG_PACKAGE_mt_wifi' .config | head -40
+          echo "=== k2p device block ==="
+          grep -n -A 8 'define Device/phicomm_k2p' target/linux/ramips/image/mt7621.mk
 
       - name: Download packages
         run: make download -j16
