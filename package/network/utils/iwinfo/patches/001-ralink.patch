@@ -339,7 +339,7 @@
  	luaL_register(L, NULL, R_common);
 --- /dev/null
 +++ b/iwinfo_ra.c
-@@ -0,0 +1,1000 @@
+@@ -0,0 +1,1020 @@
 +#include "iwinfo.h"
 +#include "iwinfo_ra.h"
 +#include "iwinfo_wext.h"
@@ -588,6 +588,26 @@
 +	}
 +	else
 +		return -1;
++}
++
++int ra_get_center_chan1(const char *ifname, int *buf)
++{
++	return -1;
++}
++
++int ra_get_center_chan2(const char *ifname, int *buf)
++{
++	return -1;
++}
++
++int ra_get_htmode(const char *ifname, int *buf)
++{
++	return -1;
++}
++
++int ra_get_survey(const char *ifname, char *buf, int *len)
++{
++	return -1;
 +}
 +
 +void ra_close(void)
@@ -1342,7 +1362,7 @@
 +}
 --- /dev/null
 +++ b/iwinfo_ra.h
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,82 @@
 +#ifndef __IWINFO_RA_H_
 +#define __IWINFO_RA_H_
 +
@@ -1382,6 +1402,10 @@
 +int ra_get_mbssid_support(const char *ifname, int *buf);
 +int ra_get_hardware_id(const char *ifname, char *buf);
 +int ra_get_hardware_name(const char *ifname, char *buf);
++int ra_get_center_chan1(const char *ifname, int *buf);
++int ra_get_center_chan2(const char *ifname, int *buf);
++int ra_get_htmode(const char *ifname, int *buf);
++int ra_get_survey(const char *ifname, char *buf, int *len);
 +void ra_close(void);
 +
 +const struct iwinfo_ops ra_ops = {
@@ -1413,6 +1437,10 @@
 +	.scanlist         = ra_get_scanlist,
 +	.freqlist         = ra_get_freqlist,
 +	.countrylist      = ra_get_countrylist,
++	.center_chan1     = ra_get_center_chan1,
++	.center_chan2     = ra_get_center_chan2,
++	.htmode           = ra_get_htmode,
++	.survey           = ra_get_survey,
 +	.close            = ra_close
 +};
 +
