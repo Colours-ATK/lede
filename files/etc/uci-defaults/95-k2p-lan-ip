@@ -1,0 +1,6 @@
+#!/bin/sh
+# K2P: avoid conflict with upstream ONT (192.168.1.1)
+uci -q set network.lan.ipaddr='192.168.2.1'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q commit network
+exit 0

@@ -2,6 +2,9 @@
 ramips_switch_map()
 {
 	case "$1" in
+	phicomm,k2p)
+		ramips_port_map="eth0=eth0 lan1=0 lan2=1 lan3=2 lan4=3 wan=4"
+		;;
 	h3c,tx180x-plus-uboot-mod|\
 	hiwifi,hc5962-spi-breed)
 		ramips_port_map="eth0=eth0 lan1=1 lan2=2 lan3=3 wan=4"
@@ -57,7 +60,6 @@ ramips_switch_map()
 	mediatek,ap-mt7621a-v60|\
 	mediatek,mt7621-eval-board|\
 	mofinetwork,mofi5500-5gxelte|\
-	phicomm,k2p|\
 	planex,vr500|\
 	samknows,whitebox-v8|\
 	teltonika,rutm50|\

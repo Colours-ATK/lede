@@ -137,15 +137,6 @@
 	nvmem-cell-names = "mac-address";
 };
 
-/* WAN PHY (ethphy4) sits on the MT753x switch mdio bus, not on gmac1's
- * mdio bus; on 6.18 gmac1 probe fails with -EINVAL ("invalid phy") and
- * takes eth0 + the switch down too. Keep gmac1 disabled: WAN is provided
- * by the 5 GHz AP-Client (apclix0) uplink.
- */
-&gmac1 {
-	status = "disabled";
-};
-
 &gsw {
 
 		port@0 {
@@ -172,6 +163,12 @@
 			label = "lan4";
 		};
 
+		port@4 {
+		compatible = "mediatek,mt753x-port";
+			status = "okay";
+			label = "wan";
+		};
+
 };
 
 &state_default {
@@ -179,4 +176,10 @@
 		groups = "i2c", "jtag";
 		function = "gpio";
 	};
+};
+
+&hnat {
+	mtketh-lan = "eth0.1";
+	mtketh-wan = "eth0.2";
+	mtketh-max-gmac = <1>;
 };
