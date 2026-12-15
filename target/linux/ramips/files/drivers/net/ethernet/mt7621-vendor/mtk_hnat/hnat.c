@@ -491,6 +491,14 @@ static int hnat_probe(struct platform_device *pdev)
 	strncpy(hnat_priv->wan, (char *)name, IFNAMSIZ);
 	dev_info(&pdev->dev, "wan = %s\n", hnat_priv->wan);
 
+	err = of_property_read_string(np, "mtketh-wan-ext", &name);
+	if (err < 0) {
+		hnat_priv->wan_ext[0] = '\0';
+	} else {
+		strncpy(hnat_priv->wan_ext, (char *)name, IFNAMSIZ);
+		dev_info(&pdev->dev, "wan_ext = %s\n", hnat_priv->wan_ext);
+	}
+
 	err = of_property_read_string(np, "mtketh-lan", &name);
 	if (err < 0)
 		strncpy(hnat_priv->lan, "eth0", IFNAMSIZ);

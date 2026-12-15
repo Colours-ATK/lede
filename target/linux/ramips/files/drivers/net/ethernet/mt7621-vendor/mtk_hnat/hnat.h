@@ -539,6 +539,7 @@ struct mtk_hnat {
 
 	/*devices we plays for*/
 	char wan[IFNAMSIZ];
+	char wan_ext[IFNAMSIZ];
 	char lan[IFNAMSIZ];
 	char ppd[IFNAMSIZ];
 	u16 lvid;
@@ -698,6 +699,9 @@ enum FoeIpAct {
 #define LAN_DEV_NAME hnat_priv->lan
 #define IS_WAN(dev)                                                            \
 	(!strncmp((dev)->name, hnat_priv->wan, strlen(hnat_priv->wan)))
+#define IS_WAN_EXT(dev)                                                       \
+	(hnat_priv->wan_ext[0] &&                                              \
+	 !strncmp((dev)->name, hnat_priv->wan_ext, strlen(hnat_priv->wan_ext)))
 #define IS_LAN(dev) (!strncmp(dev->name, LAN_DEV_NAME, strlen(LAN_DEV_NAME)))
 #define IS_BR(dev) (!strncmp(dev->name, "br", 2))
 #define IS_WHNAT(dev)							       \

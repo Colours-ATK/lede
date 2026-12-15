@@ -583,6 +583,8 @@ static inline void hnat_set_iif(const struct nf_hook_state *state,
 		skb_hnat_iface(skb) = FOE_MAGIC_GE_LAN;
 	} else if (IS_PPD(state->in)) {
 		skb_hnat_iface(skb) = FOE_MAGIC_GE_PPD;
+	} else if (IS_WAN_EXT(state->in)) {
+		skb_hnat_iface(skb) = FOE_MAGIC_GE_WAN;
 	} else if (IS_EXT(state->in)) {
 		skb_hnat_iface(skb) = FOE_MAGIC_EXT;
 	} else if (IS_WAN(state->in)) {
