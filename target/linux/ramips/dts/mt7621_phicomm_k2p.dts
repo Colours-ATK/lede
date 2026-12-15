@@ -137,17 +137,13 @@
 	nvmem-cell-names = "mac-address";
 };
 
+/* WAN PHY (ethphy4) sits on the MT753x switch mdio bus, not on gmac1's
+ * mdio bus; on 6.18 gmac1 probe fails with -EINVAL ("invalid phy") and
+ * takes eth0 + the switch down too. Keep gmac1 disabled: WAN is provided
+ * by the 5 GHz AP-Client (apclix0) uplink.
+ */
 &gmac1 {
-	status = "okay";
-	label = "wan";
-	phy-handle = <&ethphy4>;
-
-	nvmem-cells = <&macaddr_factory_e006>;
-	nvmem-cell-names = "mac-address";
-};
-
-&ethphy4 {
-	/delete-property/ interrupts;
+	status = "disabled";
 };
 
 &gsw {
