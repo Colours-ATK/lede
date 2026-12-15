@@ -647,7 +647,7 @@ static VOID AndesCtrlPciExit(RTMP_ADAPTER *ad)
 	/*clear andes queue by tasklet*/
 	AndesBhSchedule(ad);
 	OS_CLEAR_BIT(MCU_INIT, &ctl->flags);
-	tasklet_kill(&ctl->cmd_msg_task);
+	RTMP_OS_TASKLET_KILL(&ctl->cmd_msg_task);
 	AndesCleanupCmdMsg(ad, &ctl->txq);
 	NdisFreeSpinLock(&ctl->txq_lock);
 	AndesCleanupCmdMsg(ad, &ctl->ackq);

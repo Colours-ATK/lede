@@ -587,11 +587,6 @@ config MTK_RTMP_USB_SUPPORT
 config MTK_RTMP_RBUS_SUPPORT
 	bool
 
-config MTK_WIFI_WORK_QUEUE_BH
-	bool "RX bottom half via workqueue (WORKQUEUE_BH)"
-	depends on MTK_WIFI_DRIVER
-	default n
-
 endmenu
 
 menu "WiFi Operation Modes"
