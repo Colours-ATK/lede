@@ -72,7 +72,9 @@ jobs:
           cp configs/k2p-lede-baseline.config .config
           make defconfig
           echo "=== key config ==="
-          grep -E 'CONFIG_TARGET_ramips|CONFIG_PACKAGE_kmod-mt7615d|CONFIG_PACKAGE_kmod-mediatek-hnat|CONFIG_PACKAGE_luci=|CONFIG_PACKAGE_wireless-tools|CONFIG_PACKAGE_mt_wifi' .config | head -40
+          grep -E 'CONFIG_TARGET_ramips_mt7621_DEVICE_phicomm_k2p|CONFIG_PACKAGE_kmod-mt7615d|CONFIG_PACKAGE_kmod-mediatek-hnat|CONFIG_PACKAGE_luci-light|CONFIG_PACKAGE_luci-i18n|CONFIG_PACKAGE_luci=|CONFIG_PACKAGE_wireless-tools|CONFIG_PACKAGE_mt_wifi|CONFIG_PACKAGE_kmod-mt7615e' .config || true
+          echo "=== selected package count ==="
+          grep -c '^CONFIG_PACKAGE_.*=y' .config || true
           echo "=== k2p device block ==="
           grep -n -A 8 'define Device/phicomm_k2p' target/linux/ramips/image/mt7621.mk
 
@@ -93,11 +95,14 @@ jobs:
 
       - name: Prepare artifact
         run: |
-          mkdir -p ./artifact/package
-          mkdir -p ./artifact/buildinfo
-          rm -rf $(find ./bin/targets/ -type d -name "packages")
-          cp -rf $(find ./bin/packages/ -type f -name "*.ipk") ./artifact/package/
-          cp -rf $(find ./bin/targets/ -type f -name "*.buildinfo" -o -name "*.manifest") ./artifact/buildinfo/
+          mkdir -p ./artifact/firmware ./artifact/buildinfo ./artifact/packages
+          find ./bin -type f \( -name '*.ipk' -o -name '*.apk' \) -exec cp -f {} ./artifact/packages/ \; 2>/dev/null || true
+          find ./bin/targets -type f \( -name '*.bin' -o -name '*.trx' -o -name '*.img' -o -name '*.manifest' -o -name '*.buildinfo' -o -name '*.json' -o -name '*.sha256sums' \) -exec cp -f {} ./artifact/firmware/ \; 2>/dev/null || true
+          find ./bin/targets -type f \( -name '*.buildinfo' -o -name '*.manifest' \) -exec cp -f {} ./artifact/buildinfo/ \; 2>/dev/null || true
+          echo "=== firmware files ==="
+          ls -lh ./artifact/firmware/ || true
+          echo "=== target dir ==="
+          ls -lh ./bin/targets/ramips/mt7621/ 2>/dev/null || true
 
       - name: Upload buildinfo
         uses: actions/upload-artifact@v4
@@ -109,10 +114,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OpenWrt_package
-          path: ./artifact/package/
+          path: ./artifact/packages/
 
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
           name: OpenWrt_firmware
-          path: ./bin/targets/
+          path: ./artifact/firmware/
