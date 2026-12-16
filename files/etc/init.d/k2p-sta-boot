@@ -1,9 +1,11 @@
 #!/bin/sh /etc/rc.common
 
-# K2P: closed mt7615d STA (apclix0) fails to associate at boot because the
-# channel is applied while the radio netdev is down (falls back to ch36).
-# After netifd brings Wi-Fi up, re-apply the configured channel and kick
-# ApCliEnable, then drop the radio AP netdev so no default SSID is emitted.
+# K2P: bring up closed mt7615d STA (apclix0) reliably at boot.
+# 1) primary: driver APCLI auto-connect (ApCliAutoConnect=3) performs a full
+#    channel scan, finds the configured SSID, switches to the upstream AP
+#    channel and connects (follows upstream channel changes).
+# 2) fallback: explicit configured channel + ApCliEnable toggle.
+# Finally keep the radio AP netdev down so no default SSID is emitted.
 START=99
 
 start() {
@@ -26,21 +28,34 @@ start() {
 	sleep 3
 
 	if iwconfig $apcli 2>/dev/null | grep -q "Not-Associated"; then
-		ifconfig $dev up 2>/dev/null
-		sleep 1
-		[ -n "$chan" ] && [ "$chan" != "auto" ] && iwpriv $dev set Channel=$chan 2>/dev/null
-		sleep 1
-		iwpriv $apcli set ApCliEnable=0 2>/dev/null
-		iwpriv $apcli set ApCliEnable=1 2>/dev/null
+		[ "$dev" != "$apcli" ] && ifconfig $dev down 2>/dev/null
 		ifconfig $apcli up 2>/dev/null
+		sleep 1
+
+		iwpriv $apcli set ApCliAutoConnect=3 2>/dev/null
 		n=0
 		while [ $n -lt 20 ]; do
 			iwconfig $apcli 2>/dev/null | grep -q "Not-Associated" || break
 			sleep 1
 			n=$((n + 1))
 		done
+
+		if iwconfig $apcli 2>/dev/null | grep -q "Not-Associated"; then
+			ifconfig $dev up 2>/dev/null
+			sleep 1
+			[ -n "$chan" ] && [ "$chan" != "auto" ] && iwpriv $dev set Channel=$chan 2>/dev/null
+			sleep 1
+			iwpriv $apcli set ApCliEnable=0 2>/dev/null
+			iwpriv $apcli set ApCliEnable=1 2>/dev/null
+			ifconfig $apcli up 2>/dev/null
+			n=0
+			while [ $n -lt 20 ]; do
+				iwconfig $apcli 2>/dev/null | grep -q "Not-Associated" || break
+				sleep 1
+				n=$((n + 1))
+			done
+		fi
 	fi
 
-	# kill leftover default AP BSS on the same radio (no SSID emission)
 	[ "$dev" != "$apcli" ] && ifconfig $dev down 2>/dev/null
 }
