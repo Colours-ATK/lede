@@ -1,0 +1,12 @@
+#!/bin/sh
+# K2P: the WAN-side switch VLAN netdev (eth0.2) must stay present for the
+# mtk_hnat LAN->Wi-Fi-WAN fast path (bound packets are returned via VLAN2).
+# Declared as a netifd interface so netifd creates and keeps the 8021q
+# device up even when the WAN interface is on Wi-Fi STA (no wan.device).
+uci -q get network.wanphy >/dev/null || {
+	uci set network.wanphy='interface'
+	uci set network.wanphy.device='eth0.2'
+	uci set network.wanphy.proto='none'
+	uci commit network
+}
+exit 0
