@@ -1,0 +1,28 @@
+From: K2P-LEDE <k2p@local>
+Subject: [PATCH] firewall4: accept MediaTek HNAT flow_offloading mode (3)
+
+LuCI (luci-app-firewall zones.js) writes flow_offloading='3' when the
+user selects "MediaTek HNAT", shown automatically when /sys/module/mtkhnat
+is present. The vendor mtkhnat module performs HNAT via its own netfilter
+hooks; in this mode the fw4 nft flowtable must stay disabled. Normalize
+value '3' to '0' before option parsing instead of failing with
+"invalid value '3'" in parse_bool.
+
+Signed-off-by: K2P-LEDE <k2p@local>
+
+---
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -2009,6 +2009,12 @@
+ 			return;
+ 		}
+ 
++		/* LuCI writes flow_offloading=3 for "MediaTek HNAT": the vendor
++		 * mtkhnat driver performs hardware NAT via its own hooks, so keep
++		 * the nft flowtable disabled instead of rejecting the value. */
++		if (data.flow_offloading == '3')
++			data.flow_offloading = '0';
++
+ 		let defs = this.parse_options(data, {
+ 			fullcone: [ "int", "0" ],
+ 			fullcone6: [ "bool", "0" ],

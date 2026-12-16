@@ -1,7 +1,8 @@
 #!/bin/sh
-# K2P: vendor mtk_hnat performs flow offload; the nft software flowtable
-# would divert flows before HNAT can bind them.
-uci -q set firewall.@defaults[0].flow_offloading='0'
-uci -q set firewall.@defaults[0].flow_offloading_hw='0'
+# K2P: vendor mtkhnat handles hardware NAT via its own hooks. Select the
+# "MediaTek HNAT" offload mode (flow_offloading=3) understood by the
+# firewall4 patch (normalized to "no nft flowtable").
+uci -q set firewall.@defaults[0].flow_offloading='3'
+uci -q delete firewall.@defaults[0].flow_offloading_hw
 uci -q commit firewall
 exit 0
