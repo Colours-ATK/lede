@@ -65,6 +65,7 @@ jobs:
         run: |
           sed -i 's/#src-git helloworld/src-git helloworld/g' ./feeds.conf.default
           ./scripts/feeds update -a
+          python3 ./patches/luci_wireless_mt_dbdc_advanced.py ./feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js ./feeds/luci/modules/luci-base/po/zh_Hans/base.po
           ./scripts/feeds install -a
 
       - name: Generate configuration file
