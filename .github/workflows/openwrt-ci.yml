@@ -70,7 +70,7 @@ jobs:
 
       - name: Generate configuration file
         run: |
-          cp configs/k2p-lede-baseline.config .config
+          cp configs/k2p-wifinic.config .config
           make defconfig
           echo "=== key config ==="
           grep -E 'CONFIG_TARGET_ramips_mt7621_DEVICE_phicomm_k2p|CONFIG_PACKAGE_kmod-mt7615d|CONFIG_PACKAGE_kmod-mediatek-hnat|CONFIG_PACKAGE_luci-light|CONFIG_PACKAGE_luci-i18n|CONFIG_PACKAGE_luci=|CONFIG_PACKAGE_wireless-tools|CONFIG_PACKAGE_mt_wifi|CONFIG_PACKAGE_kmod-mt7615e' .config || true

@@ -1,6 +1,6 @@
 #!/bin/sh
-# K2P: avoid conflict with upstream ONT (192.168.1.1)
-uci -q set network.lan.ipaddr='192.168.2.1'
+# K2P wifinic: static on-link management address (same style as 集客 AP 6.6.6.6)
+uci -q set network.lan.ipaddr='6.6.6.6'
 uci -q set network.lan.netmask='255.255.255.0'
 uci -q commit network
 exit 0

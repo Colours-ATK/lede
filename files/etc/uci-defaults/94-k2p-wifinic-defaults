@@ -1,0 +1,22 @@
+#!/bin/sh
+# K2P wifinic M1 defaults: pure L2 bridge, no broadcast SSID, no WAN.
+# Runs after 10_mt7615_dbdc (which generated /etc/config/wireless via `wifi config`).
+
+# Disable the default open AP interfaces. Never disable the wifi-device
+# sections ra0/rax0 (that breaks mt_dbdc dual-band init).
+uci -q get wireless.ra0 >/dev/null && uci -q set wireless.default_ra0.disabled='1'
+uci -q get wireless.rax0 >/dev/null && uci -q set wireless.default_rax0.disabled='1'
+uci -q commit wireless
+
+# No WAN side in bridge mode; lan IP is set by 95-k2p-lan-ip (6.6.6.6)
+uci -q delete network.wan
+uci -q delete network.wan6
+uci -q delete network.wanphy
+uci -q commit network
+
+# No DHCP/RA server on the bridge
+uci -q set dhcp.lan.ignore='1'
+uci -q delete dhcp.wan
+uci -q commit dhcp
+
+exit 0
