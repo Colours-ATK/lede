@@ -3,7 +3,7 @@
 import {
 	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
 	scan_all, enc_from_security, load_creds, save_cred, touch_cred, delete_cred,
-	find_sta, apply_sta, bringup_and_wait, select_candidates, read_status,
+	find_sta, apply_sta, bringup_and_wait, select_candidates, read_status, write_status,
 	touch_user_ts, mark_authfail, clear_authfail, lock, unlock, is_healthy_link,
 	portal_apply
 } from '/usr/share/wifinic/lib.uc';
@@ -136,6 +136,9 @@ else if (cmd == 'connect') {
 	if (rc == 0) {
 		save_cred(ssid, key, enc);
 		touch_cred(ssid);
+		portal_apply('bridge');
+		write_status({ state: 'CONNECTED', ts: time(), ssid: ssid, device: dev,
+			band: best.band, channel: best.ch, rssi: best.sig });
 		log_msg(6, 'cli connect ok ' + ssid + ' ' + best.band + ' ch' + best.ch);
 		if (json_out)
 			jout({ result: 'connected', ssid: ssid, band: best.band, bssid: best.bssid,

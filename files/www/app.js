@@ -412,7 +412,6 @@ async function renderWifi() {
 			['设备', d.device || '-'],
 			['信道', d.channel != null ? d.channel : '-'],
 			['RSSI', d.rssi != null ? d.rssi : '-'],
-			['模式', d.mode || '-'],
 			['portal mode', st.data.mode || '-']
 		];
 		cur.innerHTML = rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('');

@@ -1,7 +1,7 @@
 #!/usr/bin/ucode
 // /usr/share/wifinic/wifinicd.uc — wifinic connection manager (procd respawn, poll loop; no uloop)
 import {
-	STATE_DIR, log_msg, ensure_state_dir, is_associated, apcli_for,
+	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
 	scan_all, load_creds, touch_cred, find_sta, apply_sta, bringup_and_wait,
 	select_candidates, write_status, user_busy, mark_authfail, lock, unlock,
 	is_healthy_link, portal_apply, apply_leds, read_status
@@ -48,10 +48,37 @@ while (true) {
 			let old = read_status();
 			let extra = { ssid: sta.ssid, device: sta.device,
 				band: (sta.device == 'rax0') ? '5g' : '2g' };
-			if (old.channel)
-				extra.channel = old.channel;
-			if (old.rssi)
-				extra.rssi = old.rssi;
+			let lch = old.channel ? old.channel : 0;
+			let lsig = old.rssi ? old.rssi : 0;
+			if (!lch) {
+				let iw = run('iwinfo ' + apcli_for(sta.device) + ' info 2>/dev/null');
+				let ci = index(iw, 'Channel:');
+				if (ci >= 0) {
+					let cseg = split(trim(substr(iw, ci + 8)), ' ');
+					if (length(cseg) > 0)
+						lch = int(cseg[0]);
+				}
+			}
+			if (!lsig) {
+				let stt = run('iwpriv ' + apcli_for(sta.device) + ' stat 2>/dev/null');
+				for (let ln in split(stt, '\n')) {
+					if (index(ln, 'RSSI') < 0)
+						continue;
+					let eq = index(ln, '=');
+					if (eq < 0)
+						continue;
+					let rseg = split(trim(substr(ln, eq + 1)), ' ');
+					if (length(rseg) > 0) {
+						lsig = int(rseg[0]);
+						if (lsig)
+							break;
+					}
+				}
+			}
+			if (lch)
+				extra.channel = lch;
+			if (lsig)
+				extra.rssi = lsig;
 			set_state('CONNECTED', extra);
 		}
 		system('sleep 4');
