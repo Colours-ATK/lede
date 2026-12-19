@@ -164,6 +164,7 @@ async function renderDashboard() {
 			'<div id="connect-form" class="hidden">' +
 			'<div class="form-row"><b id="sel-ssid"></b> <span id="sel-meta" class="muted"></span></div>' +
 			'<div class="form-row" id="key-row"><label>密码</label><input type="password" id="connect-key" placeholder="WiFi 密码" autocomplete="off">' +
+			'<button class="btn" type="button" id="btn-show-key">显示</button>' +
 			'<button class="btn btn-primary" id="btn-connect">连接</button></div>' +
 			'<div class="form-row hidden" id="btn-connect-open"><button class="btn btn-primary" id="btn-connect2">连接（开放网络）</button></div>' +
 			'</div>' +
@@ -171,6 +172,11 @@ async function renderDashboard() {
 	$('#btn-scan').onclick = startScan;
 	$('#btn-connect').onclick = doConnect;
 	$('#btn-connect2').onclick = doConnect;
+	$('#btn-show-key').onclick = () => {
+		const k = $('#connect-key');
+		k.type = (k.type === 'password') ? 'text' : 'password';
+		$('#btn-show-key').textContent = (k.type === 'password') ? '显示' : '隐藏';
+	};
 	$('#btn-refresh').onclick = () => pollMetrics();
 	$('#refresh-interval').value = String(S.interval);
 	$('#refresh-interval').onchange = (e) => { S.interval = parseInt(e.target.value, 10) || 0; restartPoll(); };
@@ -353,6 +359,8 @@ function selectNetwork(e, idx) {
 	$('#key-row').classList.toggle('hidden', open);
 	$('#btn-connect-open').classList.toggle('hidden', !open);
 	$('#connect-key').value = '';
+	$('#connect-key').type = 'password';
+	$('#btn-show-key').textContent = '显示';
 	$('#connect-msg').textContent = '';
 	$('#connect-msg').className = 'form-msg';
 }
