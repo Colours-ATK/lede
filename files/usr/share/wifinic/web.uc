@@ -540,6 +540,9 @@ export function handle() {
 	}
 	if (method == 'POST') {
 		let tokv = getenv('HTTP_X_CSRF_TOKEN');
+		// uhttpd CGI only forwards whitelisted headers (no X-*): frontend also sends token as ?csrf=
+		if (!tokv)
+			tokv = param('csrf');
 		if (!tokv || tokv != sess.csrf) {
 			err('csrf', 'bad csrf token');
 			return;

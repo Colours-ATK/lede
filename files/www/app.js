@@ -39,8 +39,11 @@ async function api(action, opts) {
 	let url = API + '?action=' + action;
 	const init = { method, credentials: 'same-origin', headers: {} };
 	if (method === 'POST') {
+		if (opts.noCsrf !== true) {
+			url += '&csrf=' + encodeURIComponent(S.csrf || '');
+			init.headers['X-CSRF-Token'] = S.csrf || '';
+		}
 		init.headers['Content-Type'] = 'application/json';
-		if (opts.noCsrf !== true) init.headers['X-CSRF-Token'] = S.csrf || '';
 		init.body = JSON.stringify(opts.body || {});
 	}
 	const r = await rawFetch(url, init);
@@ -606,7 +609,7 @@ async function doUpgrade() {
 	msg.textContent = '上传校验中…'; msg.className = 'form-msg';
 	try {
 		const buf = await f.arrayBuffer();
-		const r = await rawFetch(API + '?action=upgrade_check', {
+		const r = await rawFetch(API + '?action=upgrade_check&csrf=' + encodeURIComponent(S.csrf || ''), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': S.csrf || '' },
 			body: buf
