@@ -163,8 +163,8 @@ async function renderDashboard() {
 			'<div id="scan-table"></div>' +
 			'<div id="connect-form" class="hidden">' +
 			'<div class="form-row"><b id="sel-ssid"></b> <span id="sel-meta" class="muted"></span></div>' +
-			'<div class="form-row" id="key-row"><label>密码</label><input type="password" id="connect-key" placeholder="WiFi 密码" autocomplete="off">' +
-			'<button class="btn" type="button" id="btn-show-key">显示</button>' +
+			'<div class="form-row" id="key-row"><label>密码</label><span class="pw-wrap"><input type="password" id="connect-key" placeholder="WiFi 密码" autocomplete="off">' +
+			'<button type="button" id="btn-show-key" class="pw-toggle" title="显示密码" aria-label="显示密码">显示</button></span>' +
 			'<button class="btn btn-primary" id="btn-connect">连接</button></div>' +
 			'<div class="form-row hidden" id="btn-connect-open"><button class="btn btn-primary" id="btn-connect2">连接（开放网络）</button></div>' +
 			'</div>' +
@@ -174,8 +174,11 @@ async function renderDashboard() {
 	$('#btn-connect2').onclick = doConnect;
 	$('#btn-show-key').onclick = () => {
 		const k = $('#connect-key');
+		const b = $('#btn-show-key');
 		k.type = (k.type === 'password') ? 'text' : 'password';
-		$('#btn-show-key').textContent = (k.type === 'password') ? '显示' : '隐藏';
+		b.textContent = (k.type === 'password') ? '显示' : '隐藏';
+		b.title = (k.type === 'password') ? '显示密码' : '隐藏密码';
+		b.setAttribute('aria-label', b.title);
 	};
 	$('#btn-refresh').onclick = () => pollMetrics();
 	$('#refresh-interval').value = String(S.interval);
@@ -407,6 +410,8 @@ function selectNetwork(e, idx) {
 	$('#connect-key').placeholder = saved ? '留空使用已保存密码' : 'WiFi 密码';
 	$('#connect-key').type = 'password';
 	$('#btn-show-key').textContent = '显示';
+	$('#btn-show-key').title = '显示密码';
+	$('#btn-show-key').setAttribute('aria-label', '显示密码');
 	$('#connect-msg').textContent = '';
 	$('#connect-msg').className = 'form-msg';
 }

@@ -55,6 +55,11 @@ body { background: var(--ft-bg); color: var(--ft-text); font: 13px/1.45 var(--ft
 .btn-danger { background: #fff; border-color: var(--ft-red); color: var(--ft-red); }
 .btn:disabled { opacity: .5; cursor: default; }
 input[type=text], input[type=password], input[type=number], select, textarea { padding: 5px 8px; border: 1px solid var(--ft-border); border-radius: 3px; font-size: 13px; background: #fff; }
+.pw-wrap { position: relative; display: inline-flex; align-items: center; }
+.pw-wrap input { padding-right: 48px; min-width: 190px; }
+.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--ft-blue); cursor: pointer; font-size: 12px; padding: 2px 5px; border-radius: 3px; }
+.pw-toggle:hover { background: rgba(46, 109, 164, .1); }
+.pw-wrap input::-ms-reveal, .pw-wrap input::-ms-clear { display: none; }
 .form-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
 .form-msg { margin: 6px 0 0; min-height: 18px; }
 .form-msg.ok { color: var(--ft-green); }
