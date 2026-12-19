@@ -68,6 +68,8 @@ int main(int argc, char **argv) {
 			return 1;
 		return strcmp(c, h) == 0 ? 0 : 1;
 	} else if (strcmp(argv[1], "set") == 0) {
+		if (pw[0] == 0)
+			return 2;
 		unsigned char rnd[8];
 		int fd = open("/dev/urandom", O_RDONLY);
 		if (fd < 0)
