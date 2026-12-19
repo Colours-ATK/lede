@@ -397,24 +397,8 @@ async function pollConnect() {
 async function renderWifi() {
 	const v = $('#view');
 	$('#refresh-bar').hidden = true;
-	v.innerHTML = card('card-wifi-cur', '当前连接', '<table class="kv" id="wifi-cur"></table>') +
-		card('card-wifi-saved', '已保存网络', '<div id="wifi-saved">加载中…</div>') +
+	v.innerHTML = card('card-wifi-saved', '已保存网络', '<div id="wifi-saved">加载中…</div>') +
 		card('card-wifi-radio', '高级参数（常用可改 + 其余只读）', '<div id="wifi-radio">加载中…</div>');
-	const st = await api('wifi_status').catch(() => null);
-	const cur = $('#wifi-cur');
-	if (st && st.ok) {
-		const d = st.data.status || {};
-		const rows = [
-			['状态', (d.state || 'unknown') + (d.connected ? ' · connected' : ' · disconnected') + (d.error ? ' (' + d.error + ')' : '')],
-			['SSID', d.ssid || '-'],
-			['频段', d.band || '-'],
-			['设备', d.device || '-'],
-			['信道', d.channel != null ? d.channel : '-'],
-			['RSSI', d.rssi != null ? d.rssi : '-'],
-			['portal mode', st.data.mode || '-']
-		];
-		cur.innerHTML = rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('');
-	} else cur.innerHTML = '<tr><td>获取失败</td></tr>';
 	await loadCreds();
 	await loadRadio();
 }
