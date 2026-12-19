@@ -44,7 +44,7 @@ else if (cmd == 'list') {
 	if (json_out) {
 		let safe = [];
 		for (let c in creds)
-			push(safe, { ssid: c.ssid, encryption: c.encryption, last_ok: c.last_ok, auto: c.auto });
+			push(safe, { ssid: c.ssid, encryption: c.encryption, last_ok: c.last_ok, auto: c.auto, bssid: c.bssid ? c.bssid : '' });
 		jout(safe);
 	} else {
 		for (let c in creds)
@@ -125,6 +125,13 @@ else if (cmd == 'connect') {
 		print('usage: wifinic connect <ssid> <key> | --key-file <path> | --saved\n');
 		exit(1);
 	}
+	let want_bssid = '';
+	for (let wc in load_creds()) {
+		if (wc.ssid == ssid && wc.bssid) {
+			want_bssid = wc.bssid;
+			break;
+		}
+	}
 	touch_user_ts();
 	portal_apply('transition');
 	while (!lock()) system('sleep 2');
@@ -134,7 +141,8 @@ else if (cmd == 'connect') {
 	let enc = null;
 	let seen = false;
 	for (let e in res) {
-		if (e.ssid != ssid)
+		let hit = (e.ssid != '' && e.ssid == ssid) || (e.ssid == '' && want_bssid != '' && e.bssid == want_bssid);
+		if (!hit)
 			continue;
 		seen = true;
 		let x = enc_from_security(e.sec);

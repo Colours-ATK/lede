@@ -4,7 +4,7 @@ import { stdin } from 'fs';
 import { cursor } from 'uci';
 import {
 	STATE_DIR, ensure_state_dir, run, safe_json, write_atomic,
-	apply_leds, read_status, set_cred_auto
+	apply_leds, read_status, set_cred_auto, add_cred
 } from '/usr/share/wifinic/lib.uc';
 
 const SESS = STATE_DIR + '/web_sessions.json';
@@ -740,6 +740,26 @@ export function handle() {
 			return;
 		}
 		ok({ ssid: ssid, auto: on });
+		return;
+	}
+	if (action == 'cred_add') {
+		let ssid = req.ssid ? trim(req.ssid) : '';
+		let key = req.key ? req.key : '';
+		let bssid = req.bssid ? trim(req.bssid) : '';
+		if (!ssid) {
+			err('bad_request', 'missing ssid');
+			return;
+		}
+		if (bssid != '' && !match(bssid, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) {
+			err('bad_request', 'bad bssid (lowercase aa:bb:cc:dd:ee:ff)');
+			return;
+		}
+		let enc = key ? 'psk2' : 'none';
+		if (!add_cred(ssid, key, enc, bssid)) {
+			err('internal', 'save failed');
+			return;
+		}
+		ok({ ssid: ssid, bssid: bssid, encryption: enc });
 		return;
 	}
 	if (action == 'wifi_apply') {
