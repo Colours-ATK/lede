@@ -2,7 +2,7 @@
 const API = '/cgi-bin/wifinic/api';
 const S = {
 	csrf: null, route: '', timer: null, interval: 3000,
-	prev: null, prevAt: 0, hist: { eth: [], wl: [], br: [] },
+	prev: null, prevAt: 0, hist: { eth: [], wl: [] },
 	scanJob: null, connectJob: null, scanSel: null
 };
 
@@ -142,14 +142,12 @@ async function renderDashboard() {
 		card('card-ports', '以太网端口状态', '<div class="ports">' + portsHtml() + '</div>') +
 		card('card-bw', '实时带宽',
 			'<table class="kv">' +
-			row('eth0.1 有线 (↓/↑)', '-', 'm-eth') +
-			row('apclix0 无线上游 (↓/↑)', '-', 'm-wl') +
-			row('br-lan 合计 (↓/↑)', '-', 'm-br') +
+			row('交换机 eth0.1 (↓/↑)', '-', 'm-eth') +
+			row('无线上游 apclix0 (↓/↑)', '-', 'm-wl') +
 			'</table>' +
 			'<div class="grid2">' +
-			'<div><div class="muted">eth0.1</div>' + '<div id="sp-eth">' + sparkSvg([0]) + '</div></div>' +
-			'<div><div class="muted">apclix0</div><div id="sp-wl">' + sparkSvg([0]) + '</div></div>' +
-			'<div><div class="muted">br-lan</div><div id="sp-br">' + sparkSvg([0]) + '</div></div>' +
+			'<div><div class="muted">交换机 eth0.1</div>' + '<div id="sp-eth">' + sparkSvg([0]) + '</div></div>' +
+			'<div><div class="muted">无线上游 apclix0</div><div id="sp-wl">' + sparkSvg([0]) + '</div></div>' +
 			'</div>') +
 		card('card-link', '无线上游链路',
 			'<table class="kv">' +
@@ -254,10 +252,8 @@ async function pollMetrics() {
 	/* bandwidth */
 	const er = rate('eth0.1', 'rx_b'), et = rate('eth0.1', 'tx_b');
 	const wr = rate('apclix0', 'rx_b'), wt = rate('apclix0', 'tx_b');
-	const brr = rate('br-lan', 'rx_b'), brt = rate('br-lan', 'tx_b');
 	$('#m-eth').textContent = fmtRate(er) + '  /  ' + fmtRate(et);
 	$('#m-wl').textContent = fmtRate(wr) + '  /  ' + fmtRate(wt);
-	$('#m-br').textContent = fmtRate(brr) + '  /  ' + fmtRate(brt);
 	const pushHist = (k, v) => {
 		if (v == null) return;
 		S.hist[k].push(v);
@@ -265,10 +261,8 @@ async function pollMetrics() {
 	};
 	pushHist('eth', (er || 0) + (et || 0));
 	pushHist('wl', (wr || 0) + (wt || 0));
-	pushHist('br', (brr || 0) + (brt || 0));
 	$('#sp-eth').innerHTML = sparkSvg(S.hist.eth.length ? S.hist.eth : [0]);
 	$('#sp-wl').innerHTML = sparkSvg(S.hist.wl.length ? S.hist.wl : [0]);
-	$('#sp-br').innerHTML = sparkSvg(S.hist.br.length ? S.hist.br : [0]);
 	/* ports */
 	for (let i = 0; i < 5; i++) {
 		const p = m.switch && m.switch[String(i)];

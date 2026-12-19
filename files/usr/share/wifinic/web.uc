@@ -314,18 +314,30 @@ function metrics() {
 	let wl = { stat: {} };
 	let iw = run('iwinfo apclix0 info 2>/dev/null');
 	for (let line in split(iw ? iw : '', '\n')) {
+		// iwinfo packs several keys per line: "apclix0   ESSID: ...", "Mode: Client  Channel: 149 (5.745 GHz)  HT Mode: ..."
+		let ei = index(line, 'ESSID:');
+		if (ei >= 0) {
+			wl.essid = unq(trim(substr(line, ei + 6)));
+			continue;
+		}
+		let ai = index(line, 'Access Point:');
+		if (ai >= 0) {
+			wl.bssid = trim(substr(line, ai + 13));
+			continue;
+		}
+		let ci = index(line, 'Channel:');
+		if (ci >= 0) {
+			let crest = substr(line, ci + 8);
+			let csp = index(crest, '  ');
+			wl.channel = unq(trim(csp >= 0 ? substr(crest, 0, csp) : crest));
+			continue;
+		}
 		let i = index(line, ':');
 		if (i < 0)
 			continue;
 		let k = trim(substr(line, 0, i));
 		let v = unq(trim(substr(line, i + 1)));
-		if (k == 'ESSID')
-			wl.essid = v;
-		else if (k == 'Access Point')
-			wl.bssid = v;
-		else if (k == 'Channel')
-			wl.channel = v;
-		else if (k == 'Bit Rate')
+		if (k == 'Bit Rate')
 			wl.rate = v;
 		else if (k == 'Link Quality')
 			wl.quality = v;
