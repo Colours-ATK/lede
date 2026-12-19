@@ -28,6 +28,7 @@ function jout(o) {
 if (cmd == 'scan') {
 	while (!lock()) system('sleep 2');
 	lock_held = true;
+	apply_rps();
 	let res = scan_all();
 	if (json_out) {
 		jout(res);
@@ -134,6 +135,7 @@ else if (cmd == 'connect') {
 	touch_user_ts();
 	while (!lock()) system('sleep 2');
 	lock_held = true;
+	apply_rps();
 	let res = scan_all();
 	let best = null;
 	let enc = null;
@@ -210,6 +212,7 @@ else if (cmd == 'forget') {
 			c.delete('wireless', sta.name);
 			c.commit('wireless');
 			system('wifi reload >/dev/null 2>&1');
+			apply_rps();
 		}
 	}
 	if (json_out)

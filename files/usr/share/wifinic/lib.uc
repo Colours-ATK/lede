@@ -43,6 +43,17 @@ export function ensure_state_dir() {
 	system('mkdir -p ' + STATE_DIR);
 }
 
+export function apply_rps() {
+	for (let d in [ 'rax0', 'apclix0', 'ra0', 'apcli0' ]) {
+		let p = '/sys/class/net/' + d + '/queues/rx-0/rps_cpus';
+		if (fs.access(p))
+			system('echo c > ' + p + ' 2>/dev/null');
+	}
+	let e = '/sys/class/net/eth0/queues/rx-0/rps_cpus';
+	if (fs.access(e))
+		system('echo 8 > ' + e + ' 2>/dev/null');
+}
+
 export function is_associated(ifname) {
 	let o = run('iwconfig ' + ifname);
 	if (index(o, 'Not-Associated') >= 0)
@@ -366,6 +377,7 @@ export function bringup_and_wait(dev, need4way) {
 	let t0 = uptime_s();
 	system('wifi reload >/dev/null 2>&1');
 	system('sleep 6');
+	apply_rps();
 	system('ifconfig ' + dev + ' down >/dev/null 2>&1');
 	system('ifconfig ' + apcli + ' up >/dev/null 2>&1');
 	system('sleep 1');
@@ -496,17 +508,6 @@ export function lock() {
 
 export function unlock() {
 	system('rm -rf ' + STATE_DIR + '/lock');
-}
-
-export function apply_rps() {
-	for (let d in [ 'rax0', 'apclix0', 'ra0', 'apcli0' ]) {
-		let p = '/sys/class/net/' + d + '/queues/rx-0/rps_cpus';
-		if (fs.access(p))
-			system('echo c > ' + p + ' 2>/dev/null');
-	}
-	let e = '/sys/class/net/eth0/queues/rx-0/rps_cpus';
-	if (fs.access(e))
-		system('echo 8 > ' + e + ' 2>/dev/null');
 }
 
 export function apply_leds(state, err) {

@@ -30,6 +30,7 @@ set_state('STARTING');
 system('sleep 5');
 
 while (true) {
+	apply_rps();
 	if (user_busy()) {
 		system('sleep 3');
 		continue;
