@@ -284,30 +284,24 @@ function metrics() {
 		ifs[n] = o;
 	}
 	out.ifs = ifs;
-	// switch ports
+	// switch ports (per-port link query; full "swconfig dev switch0 show" dumps MIB and takes ~3s on MT7530)
 	let ports = {};
-	let sw = run('swconfig dev switch0 show 2>/dev/null');
-	let cur = null;
-	for (let line in split(sw, '\n')) {
-		let tr = trim(line);
-		if (substr(tr, 0, 5) == 'Port ') {
-			let f = fields(tr);
-			cur = substr(f[1], 0, length(f[1]) - 1);
-			ports[cur] = { link: false };
-		} else if (cur != null && index(tr, 'link:') >= 0) {
-			if (index(tr, 'link:up') >= 0)
-				ports[cur].link = true;
-			for (let tk in fields(tr)) {
-				if (index(tk, 'speed:') == 0) {
-					ports[cur].speed = substr(tk, 6);
-					ports[cur].link = true;
-				}
-				if (tk == 'full-duplex')
-					ports[cur].duplex = 'full';
-				if (tk == 'half-duplex')
-					ports[cur].duplex = 'half';
+	for (let pn in [ 0, 1, 2, 3, 4 ]) {
+		let ln = run('timeout 2 swconfig dev switch0 port ' + pn + ' get link 2>/dev/null');
+		let o = { link: false };
+		if (index(ln, 'link:up') >= 0)
+			o.link = true;
+		for (let tk in fields(ln)) {
+			if (index(tk, 'speed:') == 0) {
+				o.speed = substr(tk, 6);
+				o.link = true;
 			}
+			if (tk == 'full-duplex')
+				o.duplex = 'full';
+			if (tk == 'half-duplex')
+				o.duplex = 'half';
 		}
+		ports[sprintf('%d', pn)] = o;
 	}
 	out.switch = ports;
 	// wireless link
