@@ -46,11 +46,11 @@ export function ensure_state_dir() {
 export function apply_rps() {
 	for (let d in [ 'rax0', 'apclix0', 'ra0', 'apcli0' ]) {
 		let p = '/sys/class/net/' + d + '/queues/rx-0/rps_cpus';
-		if (fs.access(p))
+		if (fs.access(p) && trim(fs.readfile(p)) != 'c')
 			system('echo c > ' + p + ' 2>/dev/null');
 	}
 	let e = '/sys/class/net/eth0/queues/rx-0/rps_cpus';
-	if (fs.access(e))
+	if (fs.access(e) && trim(fs.readfile(e)) != '8')
 		system('echo 8 > ' + e + ' 2>/dev/null');
 }
 
