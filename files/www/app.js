@@ -445,8 +445,22 @@ async function doConnect() {
 	pollConnect();
 }
 async function pollConnect() {
-	const r = await api('job&kind=connect');
-	if (!r.ok) return;
+	let r = null;
+	try { r = await api('job&kind=connect'); } catch (e) { r = null; }
+	if (!r || !r.ok) {
+		if (r && r.error === 'auth') return;
+		S.pollErr = (S.pollErr || 0) + 1;
+		if (S.pollErr > 150) {
+			S.pollErr = 0;
+			$('#connect-msg').textContent = '连接状态查询超时';
+			$('#connect-msg').className = 'form-msg err';
+			$('#btn-connect').disabled = false; $('#btn-connect2').disabled = false;
+			return;
+		}
+		S.connectTimer = setTimeout(pollConnect, 2000);
+		return;
+	}
+	S.pollErr = 0;
 	const j = r.data;
 	if (j.running) { S.connectTimer = setTimeout(pollConnect, 2000); return; }
 	$('#btn-connect').disabled = false; $('#btn-connect2').disabled = false;
