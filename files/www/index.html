@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wifinic</title>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header id="topbar">
+	<div class="brand"><span class="logo">W</span><div><b id="brand-name">wifinic</b><small id="brand-sub">K2P</small></div></div>
+	<div class="top-actions">
+		<a href="#/system" class="top-link">关于</a>
+		<button type="button" id="btn-top-reboot" class="top-btn">重启</button>
+		<button type="button" id="btn-logout" class="top-btn" hidden>注销</button>
+	</div>
+</header>
+<div class="layout">
+	<aside id="sidebar">
+		<nav>
+			<div class="menu-group">状态</div>
+			<a href="#/dashboard" data-route="dashboard">仪表盘</a>
+			<a href="#/dashboard-connect" class="sub" data-sub="connect">无线网络</a>
+			<div class="menu-group">网络</div>
+			<a href="#/wifi" data-route="wifi">无线设置</a>
+			<div class="menu-group">系统</div>
+			<a href="#/system" data-route="system">系统设置</a>
+		</nav>
+	</aside>
+	<main id="main">
+		<div id="view"></div>
+		<div id="refresh-bar" hidden>
+			<button type="button" id="btn-refresh" class="btn">刷新</button>
+			<select id="refresh-interval">
+				<option value="2000">2 秒</option>
+				<option value="3000" selected>3 秒</option>
+				<option value="5000">5 秒</option>
+				<option value="0">暂停</option>
+			</select>
+		</div>
+	</main>
+</div>
+<div id="login" class="overlay" hidden>
+	<form id="login-form" class="login-box">
+		<h2>wifinic 登录</h2>
+		<p class="muted">Phicomm K2P · 透明网桥</p>
+		<input type="password" id="login-pw" placeholder="管理员密码" autocomplete="current-password" autofocus>
+		<button type="submit" class="btn btn-primary">登录</button>
+		<p id="login-msg" class="form-msg"></p>
+	</form>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

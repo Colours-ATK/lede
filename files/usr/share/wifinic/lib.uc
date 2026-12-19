@@ -21,6 +21,24 @@ export function run(cmd) {
 	return out;
 }
 
+export function safe_json(t) {
+	if (!t)
+		return {};
+	let o = null;
+	try {
+		o = json(t);
+	} catch (e) {
+		return {};
+	}
+	return (type(o) == 'object') ? o : {};
+}
+
+export function write_atomic(path, data) {
+	let tmp = path + '.tmp';
+	fs.writefile(tmp, data);
+	system('mv -f ' + tmp + ' ' + path);
+}
+
 export function ensure_state_dir() {
 	system('mkdir -p ' + STATE_DIR);
 }
@@ -151,6 +169,14 @@ export function delete_cred(ssid) {
 	return true;
 }
 
+export function radio_override(dev, opt) {
+	let c = cursor();
+	if (!c.load('wifinic'))
+		return null;
+	let v = c.get('wifinic', dev, opt);
+	return v ? v : null;
+}
+
 export function find_sta() {
 	let c = cursor();
 	if (!c.load('wireless'))
@@ -167,10 +193,13 @@ export function apply_sta(dev, band, ssid, enc, key, ch) {
 	let c = cursor();
 	if (!c.load('wireless'))
 		return false;
-	c.set('wireless', dev, 'country', 'CN');
+	let ovc = radio_override(dev, 'country');
+	let ovt = radio_override(dev, 'txpower');
+	let ovh = radio_override(dev, 'htmode');
+	c.set('wireless', dev, 'country', ovc ? ovc : 'CN');
 	c.set('wireless', dev, 'channel', sprintf('%d', ch));
-	c.set('wireless', dev, 'htmode', (band == '5g') ? 'VHT80' : 'HT40');
-	c.set('wireless', dev, 'txpower', '100');
+	c.set('wireless', dev, 'htmode', ovh ? ovh : ((band == '5g') ? 'VHT80' : 'HT40'));
+	c.set('wireless', dev, 'txpower', ovt ? ovt : '100');
 	c.set('wireless', dev, 'txburst', '1');
 	let name = null;
 	c.foreach('wireless', 'wifi-iface', (s) => { if (s.mode == 'sta') name = s['.name']; });
@@ -221,13 +250,25 @@ export function is_healthy_link() {
 	return index(o, 'PeerPairMsg3Action') >= 0;
 }
 
+function linkup_since(t0) {
+	let o = run('dmesg | grep ApCliLinkUp | tail -1');
+	if (length(trim(o)) == 0)
+		return false;
+	return dmesg_ts(o) >= t0;
+}
+
 function link_deauths_since(t0) {
 	let o = run('dmesg | grep -E "APCLI LINK DOWN.*(Reason code=|connect too long)"');
 	let n = 0;
+	let lu = linkup_since(t0);
 	for (let line in split(o, '\n')) {
 		if (length(trim(line)) == 0)
 			continue;
-		if (dmesg_ts(line) >= t0)
+		if (dmesg_ts(line) < t0)
+			continue;
+		if (index(line, 'Reason code=') >= 0)
+			n = n + 1;
+		else if (lu && index(line, 'connect too long') >= 0)
 			n = n + 1;
 	}
 	return n;
@@ -235,10 +276,11 @@ function link_deauths_since(t0) {
 
 function poll_assoc(apcli, secs, t0, need4way) {
 	let deadline = time() + secs;
+	let hard = deadline + 20;
 	let up_since = 0;
 	let was_up = false;
 	let short_drops = 0;
-	while (time() < deadline || was_up) {
+	while ((time() < deadline || was_up) && time() < hard) {
 		let up = is_associated(apcli);
 		let now = time();
 		let fw = need4way ? fourway_since(t0) : true;
@@ -250,7 +292,7 @@ function poll_assoc(apcli, secs, t0, need4way) {
 			if (now - up_since >= 8 && fw)
 				return 0;
 		} else if (was_up) {
-			if (now - up_since < 8) {
+			if (need4way && now - up_since < 8) {
 				short_drops = short_drops + 1;
 				if (short_drops >= 2)
 					return 5;
@@ -296,11 +338,7 @@ function load_authfail() {
 	let f = STATE_DIR + '/authfail.json';
 	if (!fs.access(f))
 		return {};
-	let t = fs.readfile(f);
-	if (!t)
-		return {};
-	let o = json(t);
-	return (type(o) == 'object') ? o : {};
+	return safe_json(fs.readfile(f));
 }
 
 export function authfail_recent(ssid) {
@@ -337,18 +375,14 @@ export function select_candidates(results, creds) {
 
 export function write_status(o) {
 	ensure_state_dir();
-	fs.writefile(STATE_DIR + '/status.json', sprintf('%J', o) + '\n');
+	write_atomic(STATE_DIR + '/status.json', sprintf('%J', o) + '\n');
 }
 
 export function read_status() {
 	let f = STATE_DIR + '/status.json';
 	if (!fs.access(f))
 		return {};
-	let t = fs.readfile(f);
-	if (!t)
-		return {};
-	let o = json(t);
-	return (type(o) == 'object') ? o : {};
+	return safe_json(fs.readfile(f));
 }
 
 export function touch_user_ts() {
@@ -370,7 +404,7 @@ export function mark_authfail(ssid) {
 	ensure_state_dir();
 	let o = load_authfail();
 	o[ssid] = time();
-	fs.writefile(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
+	write_atomic(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
 }
 
 export function clear_authfail(ssid) {
@@ -378,7 +412,7 @@ export function clear_authfail(ssid) {
 	if (!o[ssid])
 		return;
 	delete o[ssid];
-	fs.writefile(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
+	write_atomic(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
 }
 
 export function lock() {
@@ -406,4 +440,62 @@ export function lock() {
 
 export function unlock() {
 	system('rm -rf ' + STATE_DIR + '/lock');
+}
+
+export function set_mode(mode) {
+	ensure_state_dir();
+	fs.writefile(STATE_DIR + '/mode', mode + '\n');
+}
+
+function portal_running() {
+	return length(trim(run('pidof dnsmasq'))) > 0;
+}
+
+export function portal_apply(mode) {
+	set_mode(mode);
+	if (mode == 'config') {
+		if (!portal_running())
+			system('/etc/init.d/dnsmasq start >/dev/null 2>&1');
+	} else if (portal_running()) {
+		system('/etc/init.d/dnsmasq stop >/dev/null 2>&1');
+	}
+}
+
+export function apply_leds(state, err) {
+	let cfg = { blue: 'status', yellow: 'status', red: 'status' };
+	let c = cursor();
+	if (c.load('wifinic')) {
+		c.foreach('wifinic', 'led', (s) => {
+			if (s.blue)
+				cfg.blue = s.blue;
+			if (s.yellow)
+				cfg.yellow = s.yellow;
+			if (s.red)
+				cfg.red = s.red;
+		});
+	}
+	let lit = { blue: 0, yellow: 0, red: 0 };
+	let blink = false;
+	if (state == 'CONNECTED')
+		lit.blue = 1;
+	else if (state == 'STARTING' || state == 'SCANNING' || state == 'CONNECTING') {
+		lit.blue = 1;
+		blink = true;
+	} else if (state == 'FAILED' && err == 'auth_failed')
+		lit.red = 1;
+	else
+		lit.yellow = 1;
+	for (let k, v in lit) {
+		let p = '/sys/class/leds/' + k + ':status';
+		let m = cfg[k] ? cfg[k] : 'status';
+		let on = (m == 'on') || (m == 'status' && v);
+		let bl = (m == 'status' && v && blink);
+		system('echo none > ' + p + '/trigger 2>/dev/null');
+		if (bl)
+			system('echo timer > ' + p + '/trigger 2>/dev/null; echo 1000 > ' + p + '/delay_on 2>/dev/null; echo 1000 > ' + p + '/delay_off 2>/dev/null');
+		else if (on)
+			system('echo 1 > ' + p + '/brightness 2>/dev/null');
+		else
+			system('echo 0 > ' + p + '/brightness 2>/dev/null');
+	}
 }

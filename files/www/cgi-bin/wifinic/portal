@@ -1,0 +1,3 @@
+#!/usr/bin/env ucode
+// wifinic portal redirect: send 404/probe requests to the UI home
+print("Status: 302 Found\r\nLocation: http://6.6.6.6/\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n");

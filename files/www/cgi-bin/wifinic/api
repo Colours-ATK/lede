@@ -1,0 +1,3 @@
+#!/usr/bin/env ucode
+import { handle } from '/usr/share/wifinic/web.uc';
+handle();

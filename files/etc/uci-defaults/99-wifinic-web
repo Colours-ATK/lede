@@ -1,0 +1,6 @@
+#!/bin/sh
+# K2P wifinic M3: uhttpd error_page (404 -> portal redirect CGI)
+uci -q get uhttpd.main >/dev/null || exit 0
+uci -q set uhttpd.main.error_page='/cgi-bin/wifinic/portal'
+uci -q commit uhttpd
+exit 0

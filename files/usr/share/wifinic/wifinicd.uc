@@ -4,7 +4,7 @@ import {
 	STATE_DIR, log_msg, ensure_state_dir, is_associated, apcli_for,
 	scan_all, load_creds, touch_cred, find_sta, apply_sta, bringup_and_wait,
 	select_candidates, write_status, user_busy, mark_authfail, lock, unlock,
-	is_healthy_link
+	is_healthy_link, portal_apply, apply_leds, read_status
 } from '/usr/share/wifinic/lib.uc';
 
 const DOWN_GRACE = 12;
@@ -15,11 +15,19 @@ let state = 'STARTING';
 
 function set_state(st, extra) {
 	state = st;
+	let err = (extra && extra.error) ? extra.error : '';
 	let o = { state: st, ts: time() };
 	if (extra)
 		for (let k, v in extra)
 			o[k] = v;
 	write_status(o);
+	apply_leds(st, err);
+	let mode = 'transition';
+	if (st == 'CONNECTED')
+		mode = 'bridge';
+	else if (st == 'IDLE' || st == 'NO_NETWORK' || st == 'FAILED')
+		mode = 'config';
+	portal_apply(mode);
 }
 
 set_state('STARTING');
@@ -36,8 +44,16 @@ while (true) {
 		connected = is_associated(apcli_for(sta.device)) && (sta.encryption == 'none' || is_healthy_link());
 	if (connected) {
 		last_down = 0;
-		if (state != 'CONNECTED')
-			set_state('CONNECTED', { ssid: sta.ssid, device: sta.device });
+		if (state != 'CONNECTED') {
+			let old = read_status();
+			let extra = { ssid: sta.ssid, device: sta.device,
+				band: (sta.device == 'rax0') ? '5g' : '2g' };
+			if (old.channel)
+				extra.channel = old.channel;
+			if (old.rssi)
+				extra.rssi = old.rssi;
+			set_state('CONNECTED', extra);
+		}
 		system('sleep 4');
 		continue;
 	}
@@ -72,6 +88,7 @@ while (true) {
 	let ok = false;
 	let err = '';
 	let ok_ssid = '';
+	let ok_band = ''; let ok_ch = 0; let ok_sig = 0;
 	for (let cand in cands) {
 		let dev = (cand.entry.band == '5g') ? 'rax0' : 'ra0';
 		set_state('CONNECTING', { ssid: cand.cred.ssid, band: cand.entry.band,
@@ -82,6 +99,9 @@ while (true) {
 			touch_cred(cand.cred.ssid);
 			ok = true;
 			ok_ssid = cand.cred.ssid;
+			ok_band = cand.entry.band;
+			ok_ch = cand.entry.ch;
+			ok_sig = cand.entry.sig;
 			log_msg(6, 'connected ' + cand.cred.ssid + ' ' + cand.entry.band + ' ch' + cand.entry.ch);
 			break;
 		}
@@ -91,7 +111,7 @@ while (true) {
 		log_msg(4, 'connect fail ' + cand.cred.ssid + ' ' + err);
 	}
 	if (ok) {
-		set_state('CONNECTED', { ssid: ok_ssid });
+		set_state('CONNECTED', { ssid: ok_ssid, band: ok_band, channel: ok_ch, rssi: ok_sig });
 	} else {
 		set_state('FAILED', { error: err });
 	}

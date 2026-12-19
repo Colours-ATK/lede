@@ -1,11 +1,12 @@
 #!/bin/sh
-# K2P wifinic M1 defaults: pure L2 bridge, no broadcast SSID, no WAN.
+# K2P wifinic defaults (M3): pure L2 bridge; no broadcast SSID; no WAN.
 # Runs after 10_mt7615_dbdc (which generated /etc/config/wireless via `wifi config`).
 
-# Disable the default open AP interfaces. Never disable the wifi-device
-# sections ra0/rax0 (that breaks mt_dbdc dual-band init).
-uci -q get wireless.ra0 >/dev/null && uci -q set wireless.default_ra0.disabled='1'
-uci -q get wireless.rax0 >/dev/null && uci -q set wireless.default_rax0.disabled='1'
+# Remove the default AP interfaces (verified equivalent to disabled=1 on mt_dbdc:
+# mt_dbdc_ap_vif_pre_config returns early for disabled=1 and for absent sections alike).
+# Never disable the wifi-device sections ra0/rax0 (that breaks mt_dbdc dual-band init).
+uci -q delete wireless.default_ra0
+uci -q delete wireless.default_rax0
 uci -q get wireless.ra0 >/dev/null && uci -q set wireless.ra0.htmode='HT40'
 uci -q commit wireless
 
@@ -15,10 +16,8 @@ uci -q delete network.wan6
 uci -q delete network.wanphy
 uci -q commit network
 
-# No DHCP/RA server on the bridge
-uci -q set dhcp.lan.ignore='1'
-uci -q delete dhcp.wan
-uci -q commit dhcp
+# Portal DHCP/DNS (dnsmasq) stays disabled at boot; wifinicd starts it only in config mode
+/etc/init.d/dnsmasq disable 2>/dev/null
 
 grep -q '^/etc/config/wifinic$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/config/wifinic' >> /etc/sysupgrade.conf
 

@@ -4,9 +4,11 @@ import {
 	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
 	scan_all, enc_from_security, load_creds, save_cred, touch_cred, delete_cred,
 	find_sta, apply_sta, bringup_and_wait, select_candidates, read_status,
-	touch_user_ts, mark_authfail, clear_authfail, lock, unlock, is_healthy_link
+	touch_user_ts, mark_authfail, clear_authfail, lock, unlock, is_healthy_link,
+	portal_apply
 } from '/usr/share/wifinic/lib.uc';
 import { cursor } from 'uci';
+import * as fs from 'fs';
 
 let argv = ARGV;
 ensure_state_dir();
@@ -57,8 +59,13 @@ else if (cmd == 'status') {
 	if (sta && sta.ssid)
 		connected = is_associated(apcli_for(sta.device)) && (sta.encryption == 'none' || is_healthy_link());
 	st.connected = connected;
-	if (sta && sta.ssid)
+	if (!st.state)
+		st.state = 'unknown';
+	if (sta && sta.ssid) {
 		st.ssid = sta.ssid;
+		if (!st.band)
+			st.band = (sta.device == 'rax0') ? '5g' : '2g';
+	}
 	if (json_out) {
 		jout(st);
 	} else {
@@ -68,13 +75,35 @@ else if (cmd == 'status') {
 	quit(0);
 }
 else if (cmd == 'connect') {
-	let ssid = length(argv) > 1 ? argv[1] : '';
-	let key = length(argv) > 2 ? argv[2] : '';
-	if (!ssid || ssid == '--json' || key == '--json') {
-		print('usage: wifinic connect <ssid> <key>\n');
+	let ssid = '';
+	let key = '';
+	let keyfile = '';
+	for (let i = 1; i < length(argv); i++) {
+		if (argv[i] == '--json')
+			continue;
+		if (argv[i] == '--key-file') {
+			i++;
+			if (i < length(argv))
+				keyfile = argv[i];
+			continue;
+		}
+		if (ssid == '')
+			ssid = argv[i];
+		else if (key == '')
+			key = argv[i];
+	}
+	if (keyfile != '') {
+		let kt = fs.readfile(keyfile);
+		if (kt)
+			key = trim(kt);
+		system('rm -f ' + keyfile);
+	}
+	if (!ssid) {
+		print('usage: wifinic connect <ssid> <key> | --key-file <path>\n');
 		exit(1);
 	}
 	touch_user_ts();
+	portal_apply('transition');
 	while (!lock()) system('sleep 2');
 	lock_held = true;
 	let res = scan_all();
@@ -117,6 +146,7 @@ else if (cmd == 'connect') {
 	}
 	if (rc == 5) {
 		mark_authfail(ssid);
+		portal_apply('config');
 		log_msg(3, 'cli connect auth_failed ' + ssid);
 		if (json_out)
 			jout({ result: 'fail', ssid: ssid, error: 'auth_failed' });
@@ -124,6 +154,7 @@ else if (cmd == 'connect') {
 			print('auth failed (password wrong?)\n');
 		quit(5);
 	}
+	portal_apply('config');
 	log_msg(4, 'cli connect timeout ' + ssid);
 	if (json_out)
 		jout({ result: 'fail', ssid: ssid, error: 'connect_timeout' });
@@ -138,6 +169,7 @@ else if (cmd == 'forget') {
 		exit(1);
 	}
 	touch_user_ts();
+	portal_apply('transition');
 	while (!lock()) system('sleep 2');
 	lock_held = true;
 	let ok = delete_cred(ssid);
@@ -151,6 +183,8 @@ else if (cmd == 'forget') {
 			system('wifi reload >/dev/null 2>&1');
 		}
 	}
+	if (ok)
+		portal_apply('config');
 	if (json_out)
 		jout({ result: ok ? 'forgotten' : 'not_found', ssid: ssid });
 	else
