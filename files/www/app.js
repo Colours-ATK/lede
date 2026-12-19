@@ -81,8 +81,8 @@ async function doLogin(pw) {
 function stopTimers() { if (S.timer) { clearInterval(S.timer); S.timer = null; } clearTimeout(S.scanTimer); clearTimeout(S.connectTimer); }
 function currentRoute() {
 	let h = (location.hash || '#/dashboard').replace(/^#\//, '');
-	if (!h) h = 'dashboard';
-	return h;
+	if (h === 'wifi' || h === 'system') return h;
+	return 'dashboard';
 }
 function onRoute() {
 	const r = currentRoute();
@@ -91,7 +91,6 @@ function onRoute() {
 	$$('#sidebar a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#/' + r));
 	if (r === 'wifi') renderWifi();
 	else if (r === 'system') renderSystem();
-	else if (r === 'dashboard-connect') { renderDashboard().then(() => { const c = $('#card-connect'); if (c) c.scrollIntoView(); }); }
 	else renderDashboard();
 }
 window.addEventListener('hashchange', onRoute);
@@ -200,7 +199,7 @@ function cpuPct(prev, cur) {
 	return Math.max(0, Math.min(100, (1 - dI / dT) * 100));
 }
 async function pollMetrics() {
-	if (S.route !== 'dashboard' && S.route !== 'dashboard-connect') return;
+	if (S.route !== 'dashboard') return;
 	let r;
 	try { r = await api('metrics'); } catch (e) { return; }
 	if (!r || !r.ok) return;
