@@ -659,6 +659,12 @@ export function handle() {
 			err('bad_request', 'upload incomplete');
 			return;
 		}
+		let magic = trim(run("hexdump -n 4 -e '4/1 \"%02x\"' " + f + ' 2>/dev/null'));
+		if (magic != '27051956' && magic != '68737173') {
+			system('rm -f ' + f);
+			err('bad_request', 'not a firmware image (bad magic)');
+			return;
+		}
 		let md5 = trim(run('md5sum ' + f + ' 2>/dev/null'));
 		if (length(md5) > 32)
 			md5 = substr(md5, 0, 32);
