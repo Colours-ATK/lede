@@ -356,7 +356,7 @@ function renderScanTable() {
 		const sc = savedCred(e);
 		const saved = !!sc;
 		const ssid = e.ssid || (sc ? sc.ssid + ' (隐藏)' : '(隐藏)');
-		h += '<tr data-i="' + i + '"><td>' + esc(ssid) + (saved ? ' <span class="muted">(已保存)</span>' : '') + '</td><td>' + esc(e.sig) + '</td><td>' + esc(e.band) + '</td><td>' + esc(e.ch) + '</td><td>' + esc(e.sec) + '</td>' +
+		h += '<tr data-i="' + i + '"><td>' + esc(ssid) + (e.ssid ? '' : ' <span class="muted">' + esc(e.bssid) + '</span>') + (saved ? ' <span class="muted">(已保存)</span>' : '') + '</td><td>' + esc(e.sig) + '</td><td>' + esc(e.band) + '</td><td>' + esc(e.ch) + '</td><td>' + esc(e.sec) + '</td>' +
 			'<td><button class="btn btn-pick' + (saved ? ' btn-primary' : '') + '" data-i="' + i + '">' + (saved ? '切换' : '选择') + '</button></td></tr>';
 	});
 	h += '</tbody></table>';
