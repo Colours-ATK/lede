@@ -262,11 +262,12 @@ export function apply_sta(dev, band, ssid, enc, key, ch) {
 	let ovc = radio_override(dev, 'country');
 	let ovt = radio_override(dev, 'txpower');
 	let ovh = radio_override(dev, 'htmode');
-	c.set('wireless', dev, 'country', ovc ? ovc : 'CN');
+	c.set('wireless', dev, 'country', ovc ? ovc : ((band == '5g') ? 'US' : 'CN'));
 	c.set('wireless', dev, 'channel', sprintf('%d', ch));
 	c.set('wireless', dev, 'htmode', ovh ? ovh : ((band == '5g') ? 'VHT80' : 'HT40'));
 	c.set('wireless', dev, 'txpower', ovt ? ovt : '100');
 	c.set('wireless', dev, 'txburst', '1');
+	c.set('wireless', dev, 'wmm', '1');
 	let name = null;
 	c.foreach('wireless', 'wifi-iface', (s) => { if (s.mode == 'sta') name = s['.name']; });
 	if (!name)
