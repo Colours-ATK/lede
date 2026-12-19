@@ -939,6 +939,19 @@ export function handle() {
 		ok(v);
 		return;
 	}
+	if (action == 'set_time') {
+		let t = req.t;
+		if (type(t) != 'int')
+			t = -1;
+		if (t < 1577836800 || t > 2524608000) {
+			err('bad_request', 'bad time');
+			return;
+		}
+		system('date -s @' + t + ' >/dev/null 2>&1');
+		system('touch /etc/wifinic.time 2>/dev/null');
+		ok({ now: time() });
+		return;
+	}
 	if (action == 'reboot') {
 		system('(sleep 1; reboot) >/dev/null 2>&1 &');
 		ok({ rebooting: true });

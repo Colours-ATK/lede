@@ -3,7 +3,7 @@ const API = '/cgi-bin/wifinic/api';
 const S = {
 	csrf: null, route: '', timer: null, interval: 3000,
 	prev: null, prevAt: 0, hist: { eth: [], wl: [] },
-	scanJob: null, connectJob: null, scanSel: null
+	scanJob: null, connectJob: null, scanSel: null, timeSyncAt: 0
 };
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -53,6 +53,16 @@ async function api(action, opts) {
 	return j;
 }
 
+function maybeSyncTime(m) {
+	if (!m || !m.now) return;
+	const nowCli = Math.floor(Date.now() / 1000);
+	if (Math.abs(nowCli - m.now) <= 5) return;
+	const ms = Date.now();
+	if (S.timeSyncAt && ms - S.timeSyncAt < 30000) return;
+	S.timeSyncAt = ms;
+	api('set_time', { method: 'POST', body: { t: nowCli } }).catch(() => {});
+}
+
 /* ---------- login ---------- */
 function showLogin(msg) {
 	$('#login').hidden = false;
@@ -64,6 +74,7 @@ function showLogin(msg) {
 function hideLogin() {
 	$('#login').hidden = true;
 	$('#btn-logout').hidden = false;
+	api('metrics').then(r => { if (r && r.ok) maybeSyncTime(r.data); }).catch(() => {});
 }
 async function doLogin(pw) {
 	const r = await rawFetch(API + '?action=login', {
@@ -213,6 +224,7 @@ async function pollMetrics() {
 	try { r = await api('metrics'); } catch (e) { return; }
 	if (!r || !r.ok) return;
 	const m = r.data;
+	maybeSyncTime(m);
 	const now = Date.now();
 	const prev = S.prev;
 	const dt = prev ? (now - S.prevAt) / 1000 : 0;
