@@ -1,3 +1,0 @@
-#!/bin/sh
-/etc/init.d/k2p-sta-boot enable
-exit 0

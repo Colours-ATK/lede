@@ -1,0 +1,3 @@
+#!/bin/sh
+/etc/init.d/wifinicd enable
+exit 0

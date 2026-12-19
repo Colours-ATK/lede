@@ -1,0 +1,359 @@
+// /usr/share/wifinic/lib.uc — shared helpers for wifinic CLI & wifinicd
+import { cursor } from 'uci';
+import * as fs from 'fs';
+import { openlog, syslog, LOG_PID, LOG_DAEMON, LOG_INFO, LOG_WARNING, LOG_ERR } from 'log';
+
+export const STATE_DIR = '/var/run/wifinic';
+export const AUTHFAIL_COOLDOWN = 300;
+export const USER_SUPPRESS = 60;
+
+export function log_msg(prio, msg) {
+	openlog('wifinic', LOG_PID, LOG_DAEMON);
+	syslog(prio, msg);
+}
+
+export function run(cmd) {
+	let h = fs.popen(cmd + ' 2>&1');
+	if (!h)
+		return '';
+	let out = h.read('all');
+	h.close();
+	return out;
+}
+
+export function ensure_state_dir() {
+	system('mkdir -p ' + STATE_DIR);
+}
+
+export function is_associated(ifname) {
+	let o = run('iwconfig ' + ifname);
+	if (index(o, 'Not-Associated') >= 0)
+		return false;
+	if (index(o, 'ESSID:""') >= 0)
+		return false;
+	return index(o, 'ESSID:') >= 0;
+}
+
+export function apcli_for(dev) {
+	return (dev == 'rax0') ? 'apclix0' : 'apcli0';
+}
+
+export function enc_from_security(sec) {
+	let s = uc(sec);
+	let has2 = index(s, 'WPA2PSK') >= 0;
+	let has1 = index(s, 'WPAPSK') >= 0;
+	if (!has1 && !has2) {
+		if (index(s, 'OPEN') >= 0 || index(s, 'NONE') >= 0)
+			return 'none';
+		return null;
+	}
+	let enc = (has1 && has2) ? 'psk-mixed' : (has2 ? 'psk2' : 'psk');
+	if (index(s, 'TKIP') >= 0 && index(s, 'AES') < 0 && index(s, 'CCMP') < 0)
+		enc = enc + '+tkip';
+	return enc;
+}
+
+export function parse_survey(out, band) {
+	let res = [];
+	for (let line in split(out, '\n')) {
+		if (length(line) < 100)
+			continue;
+		let no = trim(substr(line, 0, 4));
+		if (!match(no, /^[0-9]+$/))
+			continue;
+		let ch = int(trim(substr(line, 4, 4)));
+		let bssid = trim(substr(line, 41, 20));
+		if (ch <= 0 || length(bssid) == 0)
+			continue;
+		push(res, {
+			band: band,
+			ch: ch,
+			ssid: trim(substr(line, 8, 33)),
+			bssid: bssid,
+			sec: trim(substr(line, 61, 23)),
+			sig: int(trim(substr(line, 84, 9)))
+		});
+	}
+	return res;
+}
+
+export function scan_band(dev, band) {
+	system('ifconfig ' + dev + ' up >/dev/null 2>&1');
+	system('timeout 10 iwpriv ' + dev + ' set SiteSurvey= >/dev/null 2>&1');
+	system('sleep 5');
+	return parse_survey(run('timeout 15 iwpriv ' + dev + ' get_site_survey'), band);
+}
+
+export function scan_all() {
+	let r = scan_band('apclix0', '5g');
+	for (let e in scan_band('apcli0', '2g'))
+		push(r, e);
+	return r;
+}
+
+export function load_creds() {
+	let c = cursor();
+	let arr = [];
+	if (!c.load('wifinic'))
+		return arr;
+	c.foreach('wifinic', 'network', (s) => {
+		if (s.ssid)
+			push(arr, {
+				name: s['.name'], ssid: s.ssid,
+				key: s.key ? s.key : '',
+				encryption: s.encryption ? s.encryption : '',
+				last_ok: s.last_ok ? int(s.last_ok) : 0
+			});
+	});
+	sort(arr, (x, y) => x.last_ok > y.last_ok ? -1 : (x.last_ok < y.last_ok ? 1 : 0));
+	return arr;
+}
+
+export function save_cred(ssid, key, enc) {
+	let c = cursor();
+	if (!c.load('wifinic'))
+		return false;
+	let name = null;
+	c.foreach('wifinic', 'network', (s) => { if (s.ssid == ssid) name = s['.name']; });
+	if (!name)
+		name = c.add('wifinic', 'network');
+	c.set('wifinic', name, 'ssid', ssid);
+	c.set('wifinic', name, 'key', key ? key : '');
+	c.set('wifinic', name, 'encryption', enc);
+	if (!c.get('wifinic', name, 'last_ok'))
+		c.set('wifinic', name, 'last_ok', '0');
+	c.commit('wifinic');
+	return true;
+}
+
+export function touch_cred(ssid) {
+	let c = cursor();
+	if (!c.load('wifinic'))
+		return;
+	let name = null;
+	c.foreach('wifinic', 'network', (s) => { if (s.ssid == ssid) name = s['.name']; });
+	if (name) {
+		c.set('wifinic', name, 'last_ok', sprintf('%d', time()));
+		c.commit('wifinic');
+	}
+}
+
+export function delete_cred(ssid) {
+	let c = cursor();
+	if (!c.load('wifinic'))
+		return false;
+	let name = null;
+	c.foreach('wifinic', 'network', (s) => { if (s.ssid == ssid) name = s['.name']; });
+	if (!name)
+		return false;
+	c.delete('wifinic', name);
+	c.commit('wifinic');
+	return true;
+}
+
+export function find_sta() {
+	let c = cursor();
+	if (!c.load('wireless'))
+		return null;
+	let sta = null;
+	c.foreach('wireless', 'wifi-iface', (s) => {
+		if (!sta && s.mode == 'sta')
+			sta = { name: s['.name'], device: s.device, ssid: s.ssid };
+	});
+	return sta;
+}
+
+export function apply_sta(dev, band, ssid, enc, key, ch) {
+	let c = cursor();
+	if (!c.load('wireless'))
+		return false;
+	c.set('wireless', dev, 'country', 'CN');
+	c.set('wireless', dev, 'channel', sprintf('%d', ch));
+	c.set('wireless', dev, 'htmode', (band == '5g') ? 'VHT80' : 'HT40');
+	c.set('wireless', dev, 'txpower', '100');
+	c.set('wireless', dev, 'txburst', '1');
+	let name = null;
+	c.foreach('wireless', 'wifi-iface', (s) => { if (s.mode == 'sta') name = s['.name']; });
+	if (!name)
+		name = c.add('wireless', 'wifi-iface');
+	c.set('wireless', name, 'device', dev);
+	c.set('wireless', name, 'network', 'lan');
+	c.set('wireless', name, 'mode', 'sta');
+	c.set('wireless', name, 'ssid', ssid);
+	c.set('wireless', name, 'encryption', enc);
+	if (enc != 'none')
+		c.set('wireless', name, 'key', key ? key : '');
+	else
+		c.delete('wireless', name, 'key');
+	c.delete('wireless', name, 'disabled');
+	c.commit('wireless');
+	return true;
+}
+
+function poll_assoc(apcli, secs) {
+	let deadline = time() + secs;
+	let up_since = 0;
+	let was_up = false;
+	let short_drops = 0;
+	while (time() < deadline || was_up) {
+		let up = is_associated(apcli);
+		let now = time();
+		if (up) {
+			if (!was_up) {
+				up_since = now;
+				was_up = true;
+			}
+			if (now - up_since >= 8)
+				return 0;
+		} else if (was_up) {
+			if (now - up_since < 8) {
+				short_drops = short_drops + 1;
+				if (short_drops >= 2)
+					return 5;
+			}
+			was_up = false;
+		}
+		system('sleep 2');
+	}
+	return 2;
+}
+
+export function bringup_and_wait(dev) {
+	let apcli = apcli_for(dev);
+	system('wifi reload >/dev/null 2>&1');
+	system('sleep 6');
+	system('ifconfig ' + dev + ' down >/dev/null 2>&1');
+	system('ifconfig ' + apcli + ' up >/dev/null 2>&1');
+	system('iwpriv ' + apcli + ' set ApCliAutoConnect=3 >/dev/null 2>&1');
+	let r = poll_assoc(apcli, 20);
+	if (r == 2) {
+		system('iwpriv ' + apcli + ' set ApCliAutoConnect=3 >/dev/null 2>&1');
+		r = poll_assoc(apcli, 10);
+	}
+	if (r == 2) {
+		system('iwpriv ' + apcli + ' set SiteSurvey= >/dev/null 2>&1');
+		r = poll_assoc(apcli, 15);
+	}
+	system('ifconfig ' + dev + ' down >/dev/null 2>&1');
+	if (r == 0)
+		return 0;
+	if (r == 5)
+		return 5;
+	return 2;
+}
+
+export function select_candidates(results, creds) {
+	let out = [];
+	for (let cred in creds) {
+		if (authfail_recent(cred.ssid))
+			continue;
+		let best = null;
+		let enc = null;
+		for (let e in results) {
+			if (e.ssid == '' || e.ssid != cred.ssid)
+				continue;
+			let x = enc_from_security(e.sec);
+			if (x == null)
+				continue;
+			if (best == null || e.sig > best.sig) {
+				best = e;
+				enc = x;
+			}
+		}
+		if (best != null)
+			push(out, { cred: cred, entry: best, encryption: enc });
+	}
+	return out;
+}
+
+export function write_status(o) {
+	ensure_state_dir();
+	fs.writefile(STATE_DIR + '/status.json', sprintf('%J', o) + '\n');
+}
+
+export function read_status() {
+	let f = STATE_DIR + '/status.json';
+	if (!fs.access(f))
+		return {};
+	let t = fs.readfile(f);
+	if (!t)
+		return {};
+	let o = json(t);
+	return (type(o) == 'object') ? o : {};
+}
+
+export function touch_user_ts() {
+	ensure_state_dir();
+	fs.writefile(STATE_DIR + '/user_ts', sprintf('%d', time()));
+}
+
+export function user_busy() {
+	let f = STATE_DIR + '/user_ts';
+	if (!fs.access(f))
+		return false;
+	let t = trim(fs.readfile(f));
+	if (!t)
+		return false;
+	return (time() - int(t)) < USER_SUPPRESS;
+}
+
+function load_authfail() {
+	let f = STATE_DIR + '/authfail.json';
+	if (!fs.access(f))
+		return {};
+	let t = fs.readfile(f);
+	if (!t)
+		return {};
+	let o = json(t);
+	return (type(o) == 'object') ? o : {};
+}
+
+export function mark_authfail(ssid) {
+	ensure_state_dir();
+	let o = load_authfail();
+	o[ssid] = time();
+	fs.writefile(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
+}
+
+export function authfail_recent(ssid) {
+	let o = load_authfail();
+	let ts = o[ssid];
+	if (!ts)
+		return false;
+	return (time() - int(ts)) < AUTHFAIL_COOLDOWN;
+}
+
+export function clear_authfail(ssid) {
+	let o = load_authfail();
+	if (!o[ssid])
+		return;
+	delete o[ssid];
+	fs.writefile(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
+}
+
+export function lock() {
+	ensure_state_dir();
+	let lf = STATE_DIR + '/lock';
+	for (let i = 0; i < 6; i++) {
+		if (system('mkdir ' + lf + ' 2>/dev/null') == 0) {
+			fs.writefile(lf + '/ts', sprintf('%d', time()));
+			return true;
+		}
+		let ts = 0;
+		if (fs.access(lf + '/ts')) {
+			let t = trim(fs.readfile(lf + '/ts'));
+			if (t)
+				ts = int(t);
+		}
+		if (ts > 0 && time() - ts > 300) {
+			system('rm -rf ' + lf);
+			continue;
+		}
+		system('sleep 2');
+	}
+	return false;
+}
+
+export function unlock() {
+	system('rm -rf ' + STATE_DIR + '/lock');
+}

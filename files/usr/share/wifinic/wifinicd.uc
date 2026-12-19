@@ -1,0 +1,102 @@
+#!/usr/bin/ucode
+// /usr/share/wifinic/wifinicd.uc — wifinic connection manager (procd respawn, poll loop; no uloop)
+import {
+	STATE_DIR, log_msg, ensure_state_dir, is_associated, apcli_for,
+	scan_all, load_creds, touch_cred, find_sta, apply_sta, bringup_and_wait,
+	select_candidates, write_status, user_busy, mark_authfail, lock, unlock
+} from '/usr/share/wifinic/lib.uc';
+
+const DOWN_GRACE = 12;
+
+ensure_state_dir();
+let last_down = 0;
+let state = 'STARTING';
+
+function set_state(st, extra) {
+	state = st;
+	let o = { state: st, ts: time() };
+	if (extra)
+		for (let k, v in extra)
+			o[k] = v;
+	write_status(o);
+}
+
+set_state('STARTING');
+system('sleep 5');
+
+while (true) {
+	if (user_busy()) {
+		system('sleep 3');
+		continue;
+	}
+	let sta = find_sta();
+	let connected = false;
+	if (sta && sta.ssid)
+		connected = is_associated(apcli_for(sta.device));
+	if (connected) {
+		last_down = 0;
+		if (state != 'CONNECTED')
+			set_state('CONNECTED', { ssid: sta.ssid, device: sta.device });
+		system('sleep 4');
+		continue;
+	}
+	if (last_down == 0)
+		last_down = time();
+	if (time() - last_down < DOWN_GRACE) {
+		system('sleep 3');
+		continue;
+	}
+	if (!lock()) {
+		system('sleep 3');
+		continue;
+	}
+	let creds = load_creds();
+	if (length(creds) == 0) {
+		set_state('IDLE');
+		unlock();
+		last_down = 0;
+		system('sleep 10');
+		continue;
+	}
+	set_state('SCANNING');
+	let res = scan_all();
+	let cands = select_candidates(res, creds);
+	if (length(cands) == 0) {
+		set_state('NO_NETWORK');
+		unlock();
+		last_down = 0;
+		system('sleep 15');
+		continue;
+	}
+	let ok = false;
+	let err = '';
+	let ok_ssid = '';
+	for (let cand in cands) {
+		let dev = (cand.entry.band == '5g') ? 'rax0' : 'ra0';
+		set_state('CONNECTING', { ssid: cand.cred.ssid, band: cand.entry.band,
+			channel: cand.entry.ch, rssi: cand.entry.sig });
+		apply_sta(dev, cand.entry.band, cand.cred.ssid, cand.encryption, cand.cred.key, cand.entry.ch);
+		let rc = bringup_and_wait(dev);
+		if (rc == 0) {
+			touch_cred(cand.cred.ssid);
+			ok = true;
+			ok_ssid = cand.cred.ssid;
+			log_msg(6, 'connected ' + cand.cred.ssid + ' ' + cand.entry.band + ' ch' + cand.entry.ch);
+			break;
+		}
+		err = (rc == 5) ? 'auth_failed' : 'connect_timeout';
+		if (rc == 5)
+			mark_authfail(cand.cred.ssid);
+		log_msg(4, 'connect fail ' + cand.cred.ssid + ' ' + err);
+	}
+	if (ok) {
+		set_state('CONNECTED', { ssid: ok_ssid });
+	} else {
+		set_state('FAILED', { error: err });
+	}
+	unlock();
+	last_down = 0;
+	system('sleep 3');
+	if (!ok)
+		system('sleep 30');
+}

@@ -20,4 +20,6 @@ uci -q set dhcp.lan.ignore='1'
 uci -q delete dhcp.wan
 uci -q commit dhcp
 
+grep -q '^/etc/config/wifinic$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/config/wifinic' >> /etc/sysupgrade.conf
+
 exit 0

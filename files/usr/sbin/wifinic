@@ -1,0 +1,163 @@
+#!/usr/bin/ucode
+// /usr/sbin/wifinic — K2P wifinic CLI: scan | list | connect <ssid> <key> | status | forget <ssid> [--json]
+import {
+	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
+	scan_all, enc_from_security, load_creds, save_cred, touch_cred, delete_cred,
+	find_sta, apply_sta, bringup_and_wait, select_candidates, read_status,
+	touch_user_ts, mark_authfail, clear_authfail, lock, unlock
+} from '/usr/share/wifinic/lib.uc';
+import { cursor } from 'uci';
+
+let argv = ARGV;
+ensure_state_dir();
+let cmd = length(argv) > 0 ? argv[0] : '';
+let json_out = index(argv, '--json') >= 0;
+let lock_held = false;
+
+function quit(code) {
+	if (lock_held)
+		unlock();
+	exit(code);
+}
+
+function jout(o) {
+	print(sprintf('%J', o), '\n');
+}
+
+if (cmd == 'scan') {
+	while (!lock()) system('sleep 2');
+	lock_held = true;
+	let res = scan_all();
+	if (json_out) {
+		jout(res);
+	} else {
+		print('BAND  CH   SIG  SECURITY               BSSID              SSID\n');
+		for (let e in res)
+			print(sprintf('%-5s %-4d %-4d %-22s %-18s %s\n', e.band, e.ch, e.sig, e.sec, e.bssid, e.ssid));
+	}
+	quit(0);
+}
+else if (cmd == 'list') {
+	let creds = load_creds();
+	if (json_out) {
+		let safe = [];
+		for (let c in creds)
+			push(safe, { ssid: c.ssid, encryption: c.encryption, last_ok: c.last_ok });
+		jout(safe);
+	} else {
+		for (let c in creds)
+			print(sprintf('%s  enc=%s  last_ok=%d\n', c.ssid, c.encryption, c.last_ok));
+	}
+	quit(0);
+}
+else if (cmd == 'status') {
+	let st = read_status();
+	let sta = find_sta();
+	let connected = false;
+	if (sta && sta.ssid)
+		connected = is_associated(apcli_for(sta.device));
+	st.connected = connected;
+	if (sta && sta.ssid)
+		st.ssid = sta.ssid;
+	if (json_out) {
+		jout(st);
+	} else {
+		print(sprintf('state=%s connected=%s ssid=%s\n',
+			st.state ? st.state : 'unknown', connected ? 'yes' : 'no', st.ssid ? st.ssid : '-'));
+	}
+	quit(0);
+}
+else if (cmd == 'connect') {
+	let ssid = length(argv) > 1 ? argv[1] : '';
+	let key = length(argv) > 2 ? argv[2] : '';
+	if (!ssid || ssid == '--json' || key == '--json') {
+		print('usage: wifinic connect <ssid> <key>\n');
+		exit(1);
+	}
+	touch_user_ts();
+	while (!lock()) system('sleep 2');
+	lock_held = true;
+	let res = scan_all();
+	let best = null;
+	let enc = null;
+	let seen = false;
+	for (let e in res) {
+		if (e.ssid != ssid)
+			continue;
+		seen = true;
+		let x = enc_from_security(e.sec);
+		if (x == null)
+			continue;
+		if (best == null || e.sig > best.sig) {
+			best = e;
+			enc = x;
+		}
+	}
+	if (best == null) {
+		if (json_out)
+			jout({ result: 'fail', ssid: ssid, error: seen ? 'unsupported_encryption' : 'not_found' });
+		else
+			print(seen ? 'unsupported encryption\n' : 'network not found\n');
+		quit(seen ? 3 : 4);
+	}
+	clear_authfail(ssid);
+	let dev = (best.band == '5g') ? 'rax0' : 'ra0';
+	apply_sta(dev, best.band, ssid, enc, key, best.ch);
+	let rc = bringup_and_wait(dev);
+	if (rc == 0) {
+		save_cred(ssid, key, enc);
+		touch_cred(ssid);
+		log_msg(6, 'cli connect ok ' + ssid + ' ' + best.band + ' ch' + best.ch);
+		if (json_out)
+			jout({ result: 'connected', ssid: ssid, band: best.band, bssid: best.bssid,
+				channel: best.ch, rssi: best.sig, encryption: enc });
+		else
+			print(sprintf('connected: %s (%s ch%d rssi %d)\n', ssid, best.band, best.ch, best.sig));
+		quit(0);
+	}
+	if (rc == 5) {
+		mark_authfail(ssid);
+		log_msg(3, 'cli connect auth_failed ' + ssid);
+		if (json_out)
+			jout({ result: 'fail', ssid: ssid, error: 'auth_failed' });
+		else
+			print('auth failed (password wrong?)\n');
+		quit(5);
+	}
+	log_msg(4, 'cli connect timeout ' + ssid);
+	if (json_out)
+		jout({ result: 'fail', ssid: ssid, error: 'connect_timeout' });
+	else
+		print('connect timeout\n');
+	quit(2);
+}
+else if (cmd == 'forget') {
+	let ssid = length(argv) > 1 ? argv[1] : '';
+	if (!ssid) {
+		print('usage: wifinic forget <ssid>\n');
+		exit(1);
+	}
+	touch_user_ts();
+	while (!lock()) system('sleep 2');
+	lock_held = true;
+	let ok = delete_cred(ssid);
+	clear_authfail(ssid);
+	let sta = find_sta();
+	if (sta && sta.ssid == ssid) {
+		let c = cursor();
+		if (c.load('wireless')) {
+			c.delete('wireless', sta.name);
+			c.commit('wireless');
+			system('wifi reload >/dev/null 2>&1');
+		}
+	}
+	if (json_out)
+		jout({ result: ok ? 'forgotten' : 'not_found', ssid: ssid });
+	else
+		print(ok ? 'forgotten\n' : 'not found\n');
+	quit(ok ? 0 : 4);
+}
+else {
+	print('usage: wifinic scan|list|status|connect <ssid> <key>|forget <ssid> [--json]\n');
+	exit(1);
+}
