@@ -121,11 +121,16 @@ export function load_creds() {
 				key: s.key ? s.key : '',
 				encryption: s.encryption ? s.encryption : '',
 				last_ok: s.last_ok ? int(s.last_ok) : 0,
+				seq: s.seq ? int(s.seq) : 0,
 				auto: (s.auto == '0') ? 0 : 1,
 				bssid: s.bssid ? s.bssid : ''
 			});
 	});
-	sort(arr, (x, y) => x.last_ok > y.last_ok ? -1 : (x.last_ok < y.last_ok ? 1 : 0));
+	sort(arr, (x, y) => {
+		if (x.seq != y.seq)
+			return x.seq > y.seq ? -1 : 1;
+		return x.last_ok > y.last_ok ? -1 : (x.last_ok < y.last_ok ? 1 : 0);
+	});
 	return arr;
 }
 
@@ -178,9 +183,17 @@ export function touch_cred(ssid) {
 	if (!c.load('wifinic'))
 		return;
 	let name = null;
-	c.foreach('wifinic', 'network', (s) => { if (s.ssid == ssid) name = s['.name']; });
+	let maxseq = 0;
+	c.foreach('wifinic', 'network', (s) => {
+		if (s.ssid == ssid)
+			name = s['.name'];
+		let q = s.seq ? int(s.seq) : 0;
+		if (q > maxseq)
+			maxseq = q;
+	});
 	if (name) {
 		c.set('wifinic', name, 'last_ok', sprintf('%d', time()));
+		c.set('wifinic', name, 'seq', sprintf('%d', maxseq + 1));
 		c.commit('wifinic');
 	}
 }
