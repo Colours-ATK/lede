@@ -158,7 +158,7 @@ export function find_sta() {
 	let sta = null;
 	c.foreach('wireless', 'wifi-iface', (s) => {
 		if (!sta && s.mode == 'sta')
-			sta = { name: s['.name'], device: s.device, ssid: s.ssid };
+			sta = { name: s['.name'], device: s.device, ssid: s.ssid, encryption: s.encryption ? s.encryption : '' };
 	});
 	return sta;
 }
@@ -190,7 +190,50 @@ export function apply_sta(dev, band, ssid, enc, key, ch) {
 	return true;
 }
 
-function poll_assoc(apcli, secs) {
+function uptime_s() {
+	let t = trim(run('cat /proc/uptime'));
+	if (!t)
+		return 0;
+	let p = split(t, ' ');
+	if (length(p) < 1)
+		return 0;
+	return +p[0];
+}
+
+function dmesg_ts(line) {
+	let i = index(line, ']');
+	if (i < 2)
+		return -1;
+	return +trim(substr(line, 1, i - 1));
+}
+
+export function fourway_since(t0) {
+	let o = run('dmesg | grep PeerPairMsg3Action | tail -1');
+	if (length(trim(o)) == 0)
+		return false;
+	return dmesg_ts(o) >= t0;
+}
+
+export function is_healthy_link() {
+	let o = run('dmesg | grep -E "PeerPairMsg3Action|APCLI LINK DOWN" | tail -1');
+	if (length(trim(o)) == 0)
+		return true;
+	return index(o, 'PeerPairMsg3Action') >= 0;
+}
+
+function link_deauths_since(t0) {
+	let o = run('dmesg | grep -E "APCLI LINK DOWN.*(Reason code=|connect too long)"');
+	let n = 0;
+	for (let line in split(o, '\n')) {
+		if (length(trim(line)) == 0)
+			continue;
+		if (dmesg_ts(line) >= t0)
+			n = n + 1;
+	}
+	return n;
+}
+
+function poll_assoc(apcli, secs, t0, need4way) {
 	let deadline = time() + secs;
 	let up_since = 0;
 	let was_up = false;
@@ -198,12 +241,13 @@ function poll_assoc(apcli, secs) {
 	while (time() < deadline || was_up) {
 		let up = is_associated(apcli);
 		let now = time();
+		let fw = need4way ? fourway_since(t0) : true;
 		if (up) {
 			if (!was_up) {
 				up_since = now;
 				was_up = true;
 			}
-			if (now - up_since >= 8)
+			if (now - up_since >= 8 && fw)
 				return 0;
 		} else if (was_up) {
 			if (now - up_since < 8) {
@@ -213,33 +257,58 @@ function poll_assoc(apcli, secs) {
 			}
 			was_up = false;
 		}
-		system('sleep 2');
+		if (need4way && !fw && link_deauths_since(t0) >= 1)
+			return 5;
+		system('sleep 1');
 	}
 	return 2;
 }
 
-export function bringup_and_wait(dev) {
+export function bringup_and_wait(dev, need4way) {
 	let apcli = apcli_for(dev);
+	let t0 = uptime_s();
 	system('wifi reload >/dev/null 2>&1');
 	system('sleep 6');
 	system('ifconfig ' + dev + ' down >/dev/null 2>&1');
 	system('ifconfig ' + apcli + ' up >/dev/null 2>&1');
+	system('sleep 1');
 	system('iwpriv ' + apcli + ' set ApCliAutoConnect=3 >/dev/null 2>&1');
-	let r = poll_assoc(apcli, 20);
+	let r = poll_assoc(apcli, 30, t0, need4way);
 	if (r == 2) {
 		system('iwpriv ' + apcli + ' set ApCliAutoConnect=3 >/dev/null 2>&1');
-		r = poll_assoc(apcli, 10);
+		r = poll_assoc(apcli, 10, t0, need4way);
 	}
 	if (r == 2) {
 		system('iwpriv ' + apcli + ' set SiteSurvey= >/dev/null 2>&1');
-		r = poll_assoc(apcli, 15);
+		r = poll_assoc(apcli, 15, t0, need4way);
 	}
+	if (r != 0)
+		system('iwpriv ' + apcli + ' set ApCliEnable=0 >/dev/null 2>&1');
 	system('ifconfig ' + dev + ' down >/dev/null 2>&1');
 	if (r == 0)
 		return 0;
 	if (r == 5)
 		return 5;
 	return 2;
+}
+
+function load_authfail() {
+	let f = STATE_DIR + '/authfail.json';
+	if (!fs.access(f))
+		return {};
+	let t = fs.readfile(f);
+	if (!t)
+		return {};
+	let o = json(t);
+	return (type(o) == 'object') ? o : {};
+}
+
+export function authfail_recent(ssid) {
+	let o = load_authfail();
+	let ts = o[ssid];
+	if (!ts)
+		return false;
+	return (time() - int(ts)) < AUTHFAIL_COOLDOWN;
 }
 
 export function select_candidates(results, creds) {
@@ -297,30 +366,11 @@ export function user_busy() {
 	return (time() - int(t)) < USER_SUPPRESS;
 }
 
-function load_authfail() {
-	let f = STATE_DIR + '/authfail.json';
-	if (!fs.access(f))
-		return {};
-	let t = fs.readfile(f);
-	if (!t)
-		return {};
-	let o = json(t);
-	return (type(o) == 'object') ? o : {};
-}
-
 export function mark_authfail(ssid) {
 	ensure_state_dir();
 	let o = load_authfail();
 	o[ssid] = time();
 	fs.writefile(STATE_DIR + '/authfail.json', sprintf('%J', o) + '\n');
-}
-
-export function authfail_recent(ssid) {
-	let o = load_authfail();
-	let ts = o[ssid];
-	if (!ts)
-		return false;
-	return (time() - int(ts)) < AUTHFAIL_COOLDOWN;
 }
 
 export function clear_authfail(ssid) {

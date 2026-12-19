@@ -4,7 +4,7 @@ import {
 	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
 	scan_all, enc_from_security, load_creds, save_cred, touch_cred, delete_cred,
 	find_sta, apply_sta, bringup_and_wait, select_candidates, read_status,
-	touch_user_ts, mark_authfail, clear_authfail, lock, unlock
+	touch_user_ts, mark_authfail, clear_authfail, lock, unlock, is_healthy_link
 } from '/usr/share/wifinic/lib.uc';
 import { cursor } from 'uci';
 
@@ -55,7 +55,7 @@ else if (cmd == 'status') {
 	let sta = find_sta();
 	let connected = false;
 	if (sta && sta.ssid)
-		connected = is_associated(apcli_for(sta.device));
+		connected = is_associated(apcli_for(sta.device)) && (sta.encryption == 'none' || is_healthy_link());
 	st.connected = connected;
 	if (sta && sta.ssid)
 		st.ssid = sta.ssid;
@@ -103,7 +103,7 @@ else if (cmd == 'connect') {
 	clear_authfail(ssid);
 	let dev = (best.band == '5g') ? 'rax0' : 'ra0';
 	apply_sta(dev, best.band, ssid, enc, key, best.ch);
-	let rc = bringup_and_wait(dev);
+	let rc = bringup_and_wait(dev, enc != 'none');
 	if (rc == 0) {
 		save_cred(ssid, key, enc);
 		touch_cred(ssid);

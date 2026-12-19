@@ -3,7 +3,8 @@
 import {
 	STATE_DIR, log_msg, ensure_state_dir, is_associated, apcli_for,
 	scan_all, load_creds, touch_cred, find_sta, apply_sta, bringup_and_wait,
-	select_candidates, write_status, user_busy, mark_authfail, lock, unlock
+	select_candidates, write_status, user_busy, mark_authfail, lock, unlock,
+	is_healthy_link
 } from '/usr/share/wifinic/lib.uc';
 
 const DOWN_GRACE = 12;
@@ -32,7 +33,7 @@ while (true) {
 	let sta = find_sta();
 	let connected = false;
 	if (sta && sta.ssid)
-		connected = is_associated(apcli_for(sta.device));
+		connected = is_associated(apcli_for(sta.device)) && (sta.encryption == 'none' || is_healthy_link());
 	if (connected) {
 		last_down = 0;
 		if (state != 'CONNECTED')
@@ -76,7 +77,7 @@ while (true) {
 		set_state('CONNECTING', { ssid: cand.cred.ssid, band: cand.entry.band,
 			channel: cand.entry.ch, rssi: cand.entry.sig });
 		apply_sta(dev, cand.entry.band, cand.cred.ssid, cand.encryption, cand.cred.key, cand.entry.ch);
-		let rc = bringup_and_wait(dev);
+		let rc = bringup_and_wait(dev, cand.encryption != 'none');
 		if (rc == 0) {
 			touch_cred(cand.cred.ssid);
 			ok = true;
