@@ -1,6 +1,6 @@
 #!/bin/sh
-# K2P wifinic M3: uhttpd error_page (404 -> portal redirect CGI)
+# K2P wifinic M3: uhttpd HTTP-only (no :443 listener; no portal error_page)
 uci -q get uhttpd.main >/dev/null || exit 0
-uci -q set uhttpd.main.error_page='/cgi-bin/wifinic/portal'
+uci -q delete uhttpd.main.listen_https
 uci -q commit uhttpd
 exit 0

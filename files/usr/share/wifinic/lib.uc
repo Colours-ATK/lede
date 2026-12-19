@@ -485,25 +485,6 @@ export function unlock() {
 	system('rm -rf ' + STATE_DIR + '/lock');
 }
 
-export function set_mode(mode) {
-	ensure_state_dir();
-	fs.writefile(STATE_DIR + '/mode', mode + '\n');
-}
-
-function portal_running() {
-	return length(trim(run('pidof dnsmasq'))) > 0;
-}
-
-export function portal_apply(mode) {
-	set_mode(mode);
-	if (mode == 'config') {
-		if (!portal_running())
-			system('/etc/init.d/dnsmasq start >/dev/null 2>&1');
-	} else if (portal_running()) {
-		system('/etc/init.d/dnsmasq stop >/dev/null 2>&1');
-	}
-}
-
 export function apply_leds(state, err) {
 	let cfg = { blue: 'status', yellow: 'status', red: 'status' };
 	let c = cursor();

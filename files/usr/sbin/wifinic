@@ -4,8 +4,7 @@ import {
 	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
 	scan_all, enc_from_security, load_creds, save_cred, touch_cred, delete_cred,
 	find_sta, apply_sta, bringup_and_wait, select_candidates, read_status, write_status,
-	touch_user_ts, mark_authfail, clear_authfail, lock, unlock, is_healthy_link,
-	portal_apply
+	touch_user_ts, mark_authfail, clear_authfail, lock, unlock, is_healthy_link
 } from '/usr/share/wifinic/lib.uc';
 import { cursor } from 'uci';
 import * as fs from 'fs';
@@ -133,7 +132,6 @@ else if (cmd == 'connect') {
 		}
 	}
 	touch_user_ts();
-	portal_apply('transition');
 	while (!lock()) system('sleep 2');
 	lock_held = true;
 	let res = scan_all();
@@ -167,7 +165,6 @@ else if (cmd == 'connect') {
 	if (rc == 0) {
 		save_cred(ssid, key, enc);
 		touch_cred(ssid);
-		portal_apply('bridge');
 		write_status({ state: 'CONNECTED', ts: time(), ssid: ssid, device: dev,
 			band: best.band, channel: best.ch, rssi: best.sig });
 		log_msg(6, 'cli connect ok ' + ssid + ' ' + best.band + ' ch' + best.ch);
@@ -180,7 +177,6 @@ else if (cmd == 'connect') {
 	}
 	if (rc == 5) {
 		mark_authfail(ssid);
-		portal_apply('config');
 		log_msg(3, 'cli connect auth_failed ' + ssid);
 		if (json_out)
 			jout({ result: 'fail', ssid: ssid, error: 'auth_failed' });
@@ -188,7 +184,6 @@ else if (cmd == 'connect') {
 			print('auth failed (password wrong?)\n');
 		quit(5);
 	}
-	portal_apply('config');
 	log_msg(4, 'cli connect timeout ' + ssid);
 	if (json_out)
 		jout({ result: 'fail', ssid: ssid, error: 'connect_timeout' });
@@ -203,7 +198,6 @@ else if (cmd == 'forget') {
 		exit(1);
 	}
 	touch_user_ts();
-	portal_apply('transition');
 	while (!lock()) system('sleep 2');
 	lock_held = true;
 	let ok = delete_cred(ssid);
@@ -217,8 +211,6 @@ else if (cmd == 'forget') {
 			system('wifi reload >/dev/null 2>&1');
 		}
 	}
-	if (ok)
-		portal_apply('config');
 	if (json_out)
 		jout({ result: ok ? 'forgotten' : 'not_found', ssid: ssid });
 	else

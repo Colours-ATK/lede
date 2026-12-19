@@ -16,8 +16,6 @@ uci -q delete network.wan6
 uci -q delete network.wanphy
 uci -q commit network
 
-# Portal DHCP/DNS (dnsmasq) stays disabled at boot; wifinicd starts it only in config mode
-/etc/init.d/dnsmasq disable 2>/dev/null
 
 grep -q '^/etc/config/wifinic$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/config/wifinic' >> /etc/sysupgrade.conf
 

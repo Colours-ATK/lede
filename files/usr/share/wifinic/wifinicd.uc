@@ -4,7 +4,7 @@ import {
 	STATE_DIR, log_msg, ensure_state_dir, run, is_associated, apcli_for,
 	scan_all, load_creds, touch_cred, find_sta, apply_sta, bringup_and_wait,
 	select_candidates, write_status, user_busy, mark_authfail, lock, unlock,
-	is_healthy_link, portal_apply, apply_leds, read_status
+	is_healthy_link, apply_leds, read_status
 } from '/usr/share/wifinic/lib.uc';
 
 const DOWN_GRACE = 12;
@@ -22,12 +22,6 @@ function set_state(st, extra) {
 			o[k] = v;
 	write_status(o);
 	apply_leds(st, err);
-	let mode = 'transition';
-	if (st == 'CONNECTED')
-		mode = 'bridge';
-	else if (st == 'IDLE' || st == 'NO_NETWORK' || st == 'FAILED')
-		mode = 'config';
-	portal_apply(mode);
 }
 
 set_state('STARTING');

@@ -223,16 +223,14 @@ async function pollMetrics() {
 	const badge = $('#badge');
 	let cls = 'badge', txt = st;
 	if (st === 'CONNECTED') { cls += ' connected'; txt = '已连接'; }
-	else if (st === 'IDLE' || st === 'NO_NETWORK' || st === 'FAILED') { cls += ' config'; txt = '配置模式'; }
+	else if (st === 'FAILED') { cls = 'badge failed'; txt = '连接失败'; }
+	else if (st === 'IDLE' || st === 'NO_NETWORK') { cls += ' config'; txt = '未连接'; }
 	else if (st === 'STARTING' || st === 'SCANNING' || st === 'CONNECTING') { cls += ' transition'; txt = '连接中…'; }
-	else if (st === 'FAILED') { cls += ' failed'; }
-	if (st === 'FAILED') { cls = 'badge failed'; txt = '连接失败'; }
 	badge.className = cls;
 	badge.textContent = txt;
 	const detail = [];
 	if (m.daemon && m.daemon.ssid) detail.push(m.daemon.ssid + (m.daemon.band ? ' (' + m.daemon.band + ')' : ''));
 	if (m.daemon && m.daemon.error) detail.push(m.daemon.error);
-	if (m.mode) detail.push('mode=' + m.mode);
 	$('#badge-detail').textContent = detail.join(' · ');
 	/* system */
 	$('#m-time').textContent = fmtUnix(m.now);
@@ -690,7 +688,7 @@ async function loadLeds() {
 	if (!r || !r.ok) { box.textContent = '加载失败'; return; }
 	const d = r.data;
 	let h = '<div class="form-row">';
-	[['blue', '蓝灯 (已连接/连接中闪烁)'], ['yellow', '黄灯 (配置模式)'], ['red', '红灯 (认证失败)']].forEach(x => {
+	[['blue', '蓝灯 (已连接/连接中闪烁)'], ['yellow', '黄灯 (未连接)'], ['red', '红灯 (认证失败)']].forEach(x => {
 		h += '<label>' + esc(x[1]) + ' <select data-led="' + x[0] + '">' +
 			[['status', '连接状态指示'], ['on', '常亮'], ['off', '熄灭']].map(o => '<option value="' + o[0] + '"' + (d[x[0]] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
 			'</select></label>';

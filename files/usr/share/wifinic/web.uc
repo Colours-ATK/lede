@@ -10,6 +10,7 @@ import {
 const SESS = STATE_DIR + '/web_sessions.json';
 const FAILF = STATE_DIR + '/login_fail.json';
 const MAX_UP = 16121856;
+const MAX_BODY = 16384;
 
 function param(name) {
 	let q = getenv('QUERY_STRING');
@@ -162,7 +163,7 @@ function set_pw(pw) {
 function read_body() {
 	let cl = getenv('CONTENT_LENGTH');
 	let n = cl ? int(cl) : 0;
-	if (n <= 0)
+	if (n <= 0 || n > MAX_BODY)
 		return '';
 	let buf = '';
 	let left = n;
@@ -353,10 +354,8 @@ function metrics() {
 			wl.stat[k] = v;
 	}
 	out.wl = wl;
-	// daemon + mode
+	// daemon
 	out.daemon = read_status();
-	let md = fs.access(STATE_DIR + '/mode') ? trim(fs.readfile(STATE_DIR + '/mode')) : '';
-	out.mode = md;
 	return out;
 }
 
@@ -378,8 +377,6 @@ function sysinfo() {
 	let up = fields(fs.readfile('/proc/uptime') ? fs.readfile('/proc/uptime') : '');
 	out.uptime = length(up) > 0 ? +up[0] : 0;
 	out.now = time();
-	let md = fs.access(STATE_DIR + '/mode') ? trim(fs.readfile(STATE_DIR + '/mode')) : '';
-	out.mode = md;
 	return out;
 }
 
@@ -566,9 +563,7 @@ export function handle() {
 			return;
 		}
 		if (action == 'wifi_status') {
-			let st = safe_json(run('wifinic status --json 2>/dev/null'));
-			let where = fs.access(STATE_DIR + '/mode') ? trim(fs.readfile(STATE_DIR + '/mode')) : '';
-			ok({ status: st, mode: where });
+			ok({ status: safe_json(run('wifinic status --json 2>/dev/null')) });
 			return;
 		}
 		if (action == 'creds') {
@@ -604,11 +599,6 @@ export function handle() {
 		}
 		if (action == 'radio_cfg') {
 			ok(radio_cfg());
-			return;
-		}
-		if (action == 'portal_mode') {
-			let md = fs.access(STATE_DIR + '/mode') ? trim(fs.readfile(STATE_DIR + '/mode')) : '';
-			ok({ mode: md });
 			return;
 		}
 		if (action == 'backup') {
@@ -734,7 +724,8 @@ export function handle() {
 			err('bad_request', 'missing ssid');
 			return;
 		}
-		let on = req.auto ? 1 : 0;
+		let av = req.auto;
+		let on = (av == true || av == 1 || av == '1') ? 1 : 0;
 		if (!set_cred_auto(ssid, on)) {
 			err('not_found', 'no such network');
 			return;
@@ -848,7 +839,18 @@ export function handle() {
 		return;
 	}
 	if (action == 'ssh_toggle') {
-		let en = req.enabled ? true : false;
+		let ev = req.enabled;
+		let en;
+		if (type(ev) == 'bool')
+			en = ev;
+		else if (type(ev) == 'int' && (ev == 0 || ev == 1))
+			en = (ev == 1);
+		else if (type(ev) == 'string' && (ev == '0' || ev == '1'))
+			en = (ev == '1');
+		else {
+			err('bad_request', 'bad enabled');
+			return;
+		}
 		if (en)
 			system('/etc/init.d/dropbear enable >/dev/null 2>&1; /etc/init.d/dropbear start >/dev/null 2>&1');
 		else
@@ -891,7 +893,12 @@ export function handle() {
 		return;
 	}
 	if (action == 'ssh_key_del') {
-		let idx = int(req.index);
+		let ri = req.index;
+		let idx = -1;
+		if (type(ri) == 'int')
+			idx = ri;
+		else if (type(ri) == 'string' && match(ri, /^[0-9]{1,3}$/))
+			idx = int(ri);
 		let kf = '/etc/dropbear/authorized_keys';
 		let lines = [];
 		if (fs.access(kf)) {
