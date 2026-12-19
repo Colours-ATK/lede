@@ -331,28 +331,58 @@ async function pollScan() {
 		$('#scan-msg').textContent = '扫描失败 rc=' + j.rc + (j.raw ? ' ' + j.raw : '');
 		return;
 	}
-	const list = j.result.slice().sort((a, b) => (b.sig || 0) - (a.sig || 0));
-	$('#scan-msg').textContent = '发现 ' + list.length + ' 个网络（按信号排序）';
-	if (!list.length) { $('#scan-table').innerHTML = '<p class="muted">未发现网络</p>'; return; }
 	const crd = await api('creds').catch(() => null);
 	S.savedSet = new Set((crd && crd.ok) ? (crd.data || []).map(c => c.ssid) : []);
+	const list = j.result.slice().sort((a, b) => (b.sig || 0) - (a.sig || 0));
+	list.sort((a, b) => ((S.savedSet.has(b.ssid) ? 1 : 0) - (S.savedSet.has(a.ssid) ? 1 : 0)));
+	S.scanList = list;
+	$('#scan-msg').textContent = '发现 ' + list.length + ' 个网络（已保存优先，其余按信号排序）';
+	renderScanTable();
+}
+function renderScanTable() {
+	const list = S.scanList || [];
+	if (!list.length) { $('#scan-table').innerHTML = '<p class="muted">未发现网络</p>'; return; }
 	let h = '<table class="list"><thead><tr><th>SSID</th><th>信号</th><th>频段</th><th>信道</th><th>加密</th><th></th></tr></thead><tbody>';
 	list.forEach((e, i) => {
 		const ssid = e.ssid || '(隐藏)';
-		h += '<tr data-i="' + i + '"><td>' + esc(ssid) + (S.savedSet.has(e.ssid) ? ' <span class="muted">(已保存)</span>' : '') + '</td><td>' + esc(e.sig) + '</td><td>' + esc(e.band) + '</td><td>' + esc(e.ch) + '</td><td>' + esc(e.sec) + '</td>' +
-			'<td><button class="btn btn-pick" data-i="' + i + '">选择</button></td></tr>';
+		const saved = !!(S.savedSet && S.savedSet.has(e.ssid));
+		h += '<tr data-i="' + i + '"><td>' + esc(ssid) + (saved ? ' <span class="muted">(已保存)</span>' : '') + '</td><td>' + esc(e.sig) + '</td><td>' + esc(e.band) + '</td><td>' + esc(e.ch) + '</td><td>' + esc(e.sec) + '</td>' +
+			'<td><button class="btn btn-pick' + (saved ? ' btn-primary' : '') + '" data-i="' + i + '">' + (saved ? '切换' : '选择') + '</button></td></tr>';
 	});
 	h += '</tbody></table>';
 	$('#scan-table').innerHTML = h;
 	$$('#scan-table .btn-pick').forEach(b => {
 		b.onclick = () => {
 			const idx = parseInt(b.getAttribute('data-i'), 10);
-			selectNetwork(list[idx], idx);
+			const e = list[idx];
+			if (S.savedSet && S.savedSet.has(e.ssid))
+				quickSwitch(e);
+			else
+				selectNetwork(e, idx);
 		};
 	});
 }
+async function quickSwitch(e) {
+	S.scanSel = e;
+	S.switchCtx = e;
+	$$('#scan-table tr').forEach(tr => tr.classList.remove('sel'));
+	$('#connect-form').classList.add('hidden');
+	$('#connect-msg').textContent = '正在切换到 ' + (e.ssid || '(隐藏 SSID)') + '…（约 20–75 秒）';
+	$('#connect-msg').className = 'form-msg';
+	$('#btn-connect').disabled = true; $('#btn-connect2').disabled = true;
+	const r = await api('connect', { method: 'POST', body: { ssid: e.ssid, saved: true } });
+	if (!r.ok) {
+		S.switchCtx = null;
+		$('#connect-msg').textContent = '发起失败: ' + (r.message || r.error);
+		$('#connect-msg').className = 'form-msg err';
+		$('#btn-connect').disabled = false; $('#btn-connect2').disabled = false;
+		return;
+	}
+	pollConnect();
+}
 function selectNetwork(e, idx) {
 	S.scanSel = e;
+	S.switchCtx = null;
 	$$('#scan-table tr').forEach(tr => tr.classList.toggle('sel', tr.getAttribute('data-i') === String(idx)));
 	$('#connect-form').classList.remove('hidden');
 	const saved = !!(S.savedSet && S.savedSet.has(e.ssid));
@@ -370,6 +400,7 @@ function selectNetwork(e, idx) {
 }
 async function doConnect() {
 	if (!S.scanSel) return;
+	S.switchCtx = null;
 	const e = S.scanSel;
 	const key = $('#connect-key').value;
 	const open = /OPEN|NONE/i.test(e.sec || '');
@@ -408,12 +439,25 @@ async function pollConnect() {
 	if (j.rc === 0 && res.result === 'connected') {
 		$('#connect-msg').textContent = '连接成功: ' + res.ssid + ' (' + res.band + ' ch' + res.channel + ', ' + res.encryption + ')';
 		$('#connect-msg').className = 'form-msg ok';
+		S.switchCtx = null;
+		if (S.savedSet && res.ssid) S.savedSet.add(res.ssid);
+		if (S.scanList) renderScanTable();
 		pollMetrics();
 	} else {
 		const errMap = { auth_failed: '密码错误（认证失败）', connect_timeout: '连接超时（信号弱或 AP 无响应）', not_found: '未找到网络', unsupported_encryption: '不支持的加密方式', busy: '忙' };
 		const e = res.error || (j.raw ? String(j.raw).slice(0, 120) : '') || ('rc=' + j.rc);
-		$('#connect-msg').textContent = '连接失败: ' + (errMap[e] || e);
-		$('#connect-msg').className = 'form-msg err';
+		const sw = S.switchCtx;
+		S.switchCtx = null;
+		if (sw && e === 'auth_failed') {
+			if (S.savedSet) S.savedSet.delete(sw.ssid);
+			renderScanTable();
+			selectNetwork(sw, -1);
+			$('#connect-msg').textContent = '已保存的密码连接失败，请输入新密码';
+			$('#connect-msg').className = 'form-msg err';
+		} else {
+			$('#connect-msg').textContent = '连接失败: ' + (errMap[e] || e);
+			$('#connect-msg').className = 'form-msg err';
+		}
 		pollMetrics();
 	}
 }
