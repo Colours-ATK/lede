@@ -44,11 +44,11 @@ else if (cmd == 'list') {
 	if (json_out) {
 		let safe = [];
 		for (let c in creds)
-			push(safe, { ssid: c.ssid, encryption: c.encryption, last_ok: c.last_ok });
+			push(safe, { ssid: c.ssid, encryption: c.encryption, last_ok: c.last_ok, auto: c.auto });
 		jout(safe);
 	} else {
 		for (let c in creds)
-			print(sprintf('%s  enc=%s  last_ok=%d\n', c.ssid, c.encryption, c.last_ok));
+			print(sprintf('%s  enc=%s  auto=%d  last_ok=%d\n', c.ssid, c.encryption, c.auto, c.last_ok));
 	}
 	quit(0);
 }

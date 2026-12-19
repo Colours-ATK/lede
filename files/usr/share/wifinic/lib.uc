@@ -120,7 +120,8 @@ export function load_creds() {
 				name: s['.name'], ssid: s.ssid,
 				key: s.key ? s.key : '',
 				encryption: s.encryption ? s.encryption : '',
-				last_ok: s.last_ok ? int(s.last_ok) : 0
+				last_ok: s.last_ok ? int(s.last_ok) : 0,
+				auto: (s.auto == '0') ? 0 : 1
 			});
 	});
 	sort(arr, (x, y) => x.last_ok > y.last_ok ? -1 : (x.last_ok < y.last_ok ? 1 : 0));
@@ -140,6 +141,9 @@ export function save_cred(ssid, key, enc) {
 	c.set('wifinic', name, 'encryption', enc);
 	if (!c.get('wifinic', name, 'last_ok'))
 		c.set('wifinic', name, 'last_ok', '0');
+	let av = c.get('wifinic', name, 'auto');
+	if (av == null || av == '')
+		c.set('wifinic', name, 'auto', '1');
 	c.commit('wifinic');
 	return true;
 }
@@ -165,6 +169,19 @@ export function delete_cred(ssid) {
 	if (!name)
 		return false;
 	c.delete('wifinic', name);
+	c.commit('wifinic');
+	return true;
+}
+
+export function set_cred_auto(ssid, on) {
+	let c = cursor();
+	if (!c.load('wifinic'))
+		return false;
+	let name = null;
+	c.foreach('wifinic', 'network', (s) => { if (s.ssid == ssid) name = s['.name']; });
+	if (!name)
+		return false;
+	c.set('wifinic', name, 'auto', on ? '1' : '0');
 	c.commit('wifinic');
 	return true;
 }
@@ -352,7 +369,7 @@ export function authfail_recent(ssid) {
 export function select_candidates(results, creds) {
 	let out = [];
 	for (let cred in creds) {
-		if (authfail_recent(cred.ssid))
+		if (cred.auto == 0 || authfail_recent(cred.ssid))
 			continue;
 		let best = null;
 		let enc = null;

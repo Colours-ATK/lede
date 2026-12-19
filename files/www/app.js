@@ -416,13 +416,23 @@ async function loadCreds() {
 	if (!r || !r.ok) { box.textContent = '加载失败'; return; }
 	const list = r.data || [];
 	if (!list.length) { box.innerHTML = '<p class="muted">暂无已保存网络</p>'; return; }
-	let h = '<table class="list"><thead><tr><th>SSID</th><th>加密</th><th>最近成功</th><th></th></tr></thead><tbody>';
+	let h = '<table class="list"><thead><tr><th>SSID</th><th>自动连接</th><th>加密</th><th>最近成功</th><th></th></tr></thead><tbody>';
 	list.forEach((c, i) => {
-		h += '<tr><td>' + esc(c.ssid) + '</td><td>' + esc(c.encryption) + '</td><td>' + esc(fmtUnix(c.last_ok)) + '</td>' +
+		const auto = (c.auto == null) ? 1 : c.auto;
+		h += '<tr><td>' + esc(c.ssid) + '</td>' +
+			'<td><input type="checkbox" class="chk-auto" data-i="' + i + '"' + (auto ? ' checked' : '') + '></td>' +
+			'<td>' + esc(c.encryption) + '</td><td>' + esc(fmtUnix(c.last_ok)) + '</td>' +
 			'<td><button class="btn btn-danger btn-forget" data-i="' + i + '">忘记</button></td></tr>';
 	});
 	h += '</tbody></table>';
 	box.innerHTML = h;
+	$$('.chk-auto', box).forEach(cb => {
+		cb.onchange = async () => {
+			const c = list[parseInt(cb.getAttribute('data-i'), 10)];
+			const rr = await api('cred_auto', { method: 'POST', body: { ssid: c.ssid, auto: cb.checked ? 1 : 0 } });
+			if (rr.ok) loadCreds(); else { cb.checked = !cb.checked; alert('设置失败: ' + (rr.message || rr.error)); }
+		};
+	});
 	$$('.btn-forget', box).forEach(b => {
 		b.onclick = async () => {
 			const c = list[parseInt(b.getAttribute('data-i'), 10)];

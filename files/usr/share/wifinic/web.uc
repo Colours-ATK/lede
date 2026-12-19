@@ -4,7 +4,7 @@ import { stdin } from 'fs';
 import { cursor } from 'uci';
 import {
 	STATE_DIR, ensure_state_dir, run, safe_json, write_atomic,
-	apply_leds, read_status
+	apply_leds, read_status, set_cred_auto
 } from '/usr/share/wifinic/lib.uc';
 
 const SESS = STATE_DIR + '/web_sessions.json';
@@ -721,6 +721,20 @@ export function handle() {
 		let out = fs.access(tf) ? trim(fs.readfile(tf)) : '';
 		system('rm -f ' + tf);
 		ok({ rc: rc, result: safe_json(out) });
+		return;
+	}
+	if (action == 'cred_auto') {
+		let ssid = req.ssid ? trim(req.ssid) : '';
+		if (!ssid) {
+			err('bad_request', 'missing ssid');
+			return;
+		}
+		let on = req.auto ? 1 : 0;
+		if (!set_cred_auto(ssid, on)) {
+			err('not_found', 'no such network');
+			return;
+		}
+		ok({ ssid: ssid, auto: on });
 		return;
 	}
 	if (action == 'wifi_apply') {
