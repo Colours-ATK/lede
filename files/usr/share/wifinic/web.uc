@@ -769,6 +769,7 @@ export function handle() {
 			return;
 		}
 		let sets = '';
+		let wsets = '';
 		if (req.htmode) {
 			let hm = req.htmode;
 			let okv = false;
@@ -781,6 +782,7 @@ export function handle() {
 				return;
 			}
 			sets = sets + "uci -q set wifinic." + band + ".htmode='" + hm + "'; ";
+			wsets = wsets + "uci -q set wireless." + band + ".htmode='" + hm + "'; ";
 		}
 		if (req.txpower != null && sprintf('%s', req.txpower) != '') {
 			let tps = sprintf('%s', req.txpower);
@@ -794,6 +796,7 @@ export function handle() {
 				return;
 			}
 			sets = sets + "uci -q set wifinic." + band + ".txpower='" + tp + "'; ";
+			wsets = wsets + "uci -q set wireless." + band + ".txpower='" + tp + "'; ";
 		}
 		if (req.country) {
 			if (!match(req.country, /^[A-Z]{2}$/)) {
@@ -801,12 +804,13 @@ export function handle() {
 				return;
 			}
 			sets = sets + "uci -q set wifinic." + band + ".country='" + req.country + "'; ";
+			wsets = wsets + "uci -q set wireless." + band + ".country='" + req.country + "'; ";
 		}
 		if (sets == '') {
 			err('bad_request', 'nothing to set');
 			return;
 		}
-		system("uci -q set wifinic." + band + "=radio; " + sets + "uci -q commit wifinic");
+		system("uci -q set wifinic." + band + "=radio; " + sets + "uci -q commit wifinic; " + wsets + "uci -q commit wireless");
 		system('(sleep 1; wifi reload) >/dev/null 2>&1 &');
 		ok({ applied: true, note: 'wifi reloading; link will drop briefly' });
 		return;
@@ -817,7 +821,7 @@ export function handle() {
 			err('bad_request', 'bad hostname');
 			return;
 		}
-		system("uci -q set system.@system[0].hostname='" + h + "'; uci -q commit system; hostname " + h);
+		system("uci -q set system.@system[0].hostname='" + h + "'; uci -q commit system; echo " + h + " > /proc/sys/kernel/hostname");
 		ok({ hostname: h });
 		return;
 	}
