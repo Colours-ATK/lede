@@ -498,6 +498,17 @@ export function unlock() {
 	system('rm -rf ' + STATE_DIR + '/lock');
 }
 
+export function apply_rps() {
+	for (let d in [ 'rax0', 'apclix0', 'ra0', 'apcli0' ]) {
+		let p = '/sys/class/net/' + d + '/queues/rx-0/rps_cpus';
+		if (fs.access(p))
+			system('echo c > ' + p + ' 2>/dev/null');
+	}
+	let e = '/sys/class/net/eth0/queues/rx-0/rps_cpus';
+	if (fs.access(e))
+		system('echo 8 > ' + e + ' 2>/dev/null');
+}
+
 export function apply_leds(state, err) {
 	let cfg = { blue: 'status', yellow: 'status', red: 'status' };
 	let c = cursor();

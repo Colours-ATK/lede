@@ -14,8 +14,11 @@ uci -q commit wireless
 uci -q delete network.wan
 uci -q delete network.wan6
 uci -q delete network.wanphy
+# RPS is managed by wifinic (90-k2p-rps + apply_rps on connect); the official
+# packet_steering service would overwrite eth0 rps_cpus
+uci -q set network.globals.packet_steering='0'
 uci -q commit network
-
+/etc/init.d/packet_steering disable 2>/dev/null
 
 grep -q '^/etc/config/wifinic$' /etc/sysupgrade.conf 2>/dev/null || echo '/etc/config/wifinic' >> /etc/sysupgrade.conf
 
