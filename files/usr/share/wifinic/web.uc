@@ -703,6 +703,11 @@ export function handle() {
 			err('busy', 'job already running');
 			return;
 		}
+		if (req.saved && !key) {
+			job_start('connect', 'wifinic connect ' + shq(ssid) + ' --saved --json');
+			ok({ started: true });
+			return;
+		}
 		let kf = STATE_DIR + '/key.' + tok();
 		system('umask 077; : > ' + kf);
 		fs.writefile(kf, key + '\n');

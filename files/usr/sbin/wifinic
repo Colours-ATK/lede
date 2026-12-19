@@ -78,9 +78,14 @@ else if (cmd == 'connect') {
 	let ssid = '';
 	let key = '';
 	let keyfile = '';
+	let use_saved = false;
 	for (let i = 1; i < length(argv); i++) {
 		if (argv[i] == '--json')
 			continue;
+		if (argv[i] == '--saved') {
+			use_saved = true;
+			continue;
+		}
 		if (argv[i] == '--key-file') {
 			i++;
 			if (i < length(argv))
@@ -98,8 +103,26 @@ else if (cmd == 'connect') {
 			key = trim(kt);
 		system('rm -f ' + keyfile);
 	}
+	if (use_saved && keyfile == '' && key == '' && ssid != '') {
+		let cs = load_creds();
+		let found = false;
+		for (let cc in cs) {
+			if (cc.ssid == ssid) {
+				key = cc.key;
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			if (json_out)
+				jout({ result: 'fail', ssid: ssid, error: 'not_found' });
+			else
+				print('network not found\n');
+			exit(4);
+		}
+	}
 	if (!ssid) {
-		print('usage: wifinic connect <ssid> <key> | --key-file <path>\n');
+		print('usage: wifinic connect <ssid> <key> | --key-file <path> | --saved\n');
 		exit(1);
 	}
 	touch_user_ts();

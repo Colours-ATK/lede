@@ -334,10 +334,12 @@ async function pollScan() {
 	const list = j.result.slice().sort((a, b) => (b.sig || 0) - (a.sig || 0));
 	$('#scan-msg').textContent = '发现 ' + list.length + ' 个网络（按信号排序）';
 	if (!list.length) { $('#scan-table').innerHTML = '<p class="muted">未发现网络</p>'; return; }
+	const crd = await api('creds').catch(() => null);
+	S.savedSet = new Set((crd && crd.ok) ? (crd.data || []).map(c => c.ssid) : []);
 	let h = '<table class="list"><thead><tr><th>SSID</th><th>信号</th><th>频段</th><th>信道</th><th>加密</th><th></th></tr></thead><tbody>';
 	list.forEach((e, i) => {
 		const ssid = e.ssid || '(隐藏)';
-		h += '<tr data-i="' + i + '"><td>' + esc(ssid) + '</td><td>' + esc(e.sig) + '</td><td>' + esc(e.band) + '</td><td>' + esc(e.ch) + '</td><td>' + esc(e.sec) + '</td>' +
+		h += '<tr data-i="' + i + '"><td>' + esc(ssid) + (S.savedSet.has(e.ssid) ? ' <span class="muted">(已保存)</span>' : '') + '</td><td>' + esc(e.sig) + '</td><td>' + esc(e.band) + '</td><td>' + esc(e.ch) + '</td><td>' + esc(e.sec) + '</td>' +
 			'<td><button class="btn btn-pick" data-i="' + i + '">选择</button></td></tr>';
 	});
 	h += '</tbody></table>';
@@ -353,12 +355,14 @@ function selectNetwork(e, idx) {
 	S.scanSel = e;
 	$$('#scan-table tr').forEach(tr => tr.classList.toggle('sel', tr.getAttribute('data-i') === String(idx)));
 	$('#connect-form').classList.remove('hidden');
+	const saved = !!(S.savedSet && S.savedSet.has(e.ssid));
 	$('#sel-ssid').textContent = e.ssid || '(隐藏 SSID)';
-	$('#sel-meta').textContent = e.band + ' · ch' + e.ch + ' · ' + e.sec + ' · 信号 ' + e.sig;
+	$('#sel-meta').textContent = e.band + ' · ch' + e.ch + ' · ' + e.sec + ' · 信号 ' + e.sig + (saved ? ' · 已保存' : '');
 	const open = /OPEN|NONE/i.test(e.sec || '');
 	$('#key-row').classList.toggle('hidden', open);
 	$('#btn-connect-open').classList.toggle('hidden', !open);
 	$('#connect-key').value = '';
+	$('#connect-key').placeholder = saved ? '留空使用已保存密码' : 'WiFi 密码';
 	$('#connect-key').type = 'password';
 	$('#btn-show-key').textContent = '显示';
 	$('#connect-msg').textContent = '';
@@ -369,10 +373,23 @@ async function doConnect() {
 	const e = S.scanSel;
 	const key = $('#connect-key').value;
 	const open = /OPEN|NONE/i.test(e.sec || '');
+	const saved = !!(S.savedSet && S.savedSet.has(e.ssid));
+	if (!open && !key && !saved) {
+		$('#connect-msg').textContent = '请输入密码';
+		$('#connect-msg').className = 'form-msg err';
+		return;
+	}
+	const body = { ssid: e.ssid };
+	if (open)
+		body.key = '';
+	else if (key === '' && saved)
+		body.saved = true;
+	else
+		body.key = key;
 	$('#connect-msg').textContent = '连接中…（约 30–75 秒）';
 	$('#connect-msg').className = 'form-msg';
 	$('#btn-connect').disabled = true; $('#btn-connect2').disabled = true;
-	const r = await api('connect', { method: 'POST', body: { ssid: e.ssid, key: open ? '' : key } });
+	const r = await api('connect', { method: 'POST', body: body });
 	if (!r.ok) {
 		$('#connect-msg').textContent = '发起失败: ' + (r.message || r.error);
 		$('#connect-msg').className = 'form-msg err';
