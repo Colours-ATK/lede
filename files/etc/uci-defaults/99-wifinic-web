@@ -2,5 +2,8 @@
 # K2P wifinic M3: uhttpd HTTP-only (no :443 listener; no portal error_page)
 uci -q get uhttpd.main >/dev/null || exit 0
 uci -q delete uhttpd.main.listen_https
+# 6.6.6.6 is a public-style address: allow private source IPs on the bridge (upstream/downstream
+# routers); uhttpd's default rfc1918_filter would answer them with HTTP 403
+uci -q set uhttpd.main.rfc1918_filter='0'
 uci -q commit uhttpd
 exit 0

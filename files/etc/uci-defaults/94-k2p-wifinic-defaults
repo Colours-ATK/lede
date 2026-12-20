@@ -17,6 +17,12 @@ uci -q delete network.wanphy
 # RPS is managed by wifinic (90-k2p-rps + apply_rps on connect); the official
 # packet_steering service would overwrite eth0 rps_cpus
 uci -q set network.globals.packet_steering='0'
+# Management return path for any L2 neighbour: on-link default route via br-lan so replies
+# reach arbitrary source subnets on the bridge (the 6.6.6.0/24 connected route stays direct).
+uci -q set network.wifinic_onlink=route
+uci -q set network.wifinic_onlink.interface='lan'
+uci -q set network.wifinic_onlink.target='0.0.0.0'
+uci -q set network.wifinic_onlink.netmask='0.0.0.0'
 uci -q commit network
 /etc/init.d/packet_steering disable 2>/dev/null
 
